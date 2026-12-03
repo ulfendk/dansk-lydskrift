@@ -1,19 +1,21 @@
-"""Build the Lydskrift Sans font family from Noto Sans.
+"""Build the Lydskrift font families (Sans and Serif, nine weights, upright
+and italic) from Noto Sans and Noto Serif.
 
 Run from the repository root:
 
     uv run --with fonttools,brotli python font/build.py
 
-What it does:
-  1. downloads Noto Sans (OFL) into font/source/ if it is not there yet,
-  2. subsets it to Latin,
+What it does, for each of the 36 styles:
+  1. downloads Noto Sans and Noto Serif (OFL) into font/source/ if needed,
+  2. subsets them to Latin,
   3. adds a hooked ".stod" variant of every letter: one U-turn hook shape,
      leaving the letter where the pen does (see make_stod_glyphs),
   4. replaces GSUB with the Lydskrift input ligatures (see SPEC.md):
         <letter>'  -> letter with stød hook
         a^ ø^ d^ n^ -> â ö ð ŋ   (and capitals)
         ''  ^^     -> literal ' and ^
-  5. writes TTF + WOFF2 to site/fonts/.
+  5. writes TTF + WOFF2 to site/fonts/, plus lydskrift.css (@font-face rules
+     for the whole family) and Lydskrift-fonts.zip (all TTFs + license).
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import math
 import sys
 import urllib.request
 import zipfile
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from fontTools import subset
@@ -36,13 +39,25 @@ from fontTools.ttLib.tables._g_l_y_f import OVERLAP_COMPOUND, GlyphComponent, Gl
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "font" / "source"
 OUT = ROOT / "site" / "fonts"
-NOTO_URL = (
-    "https://github.com/notofonts/latin-greek-cyrillic/releases/download/"
-    "NotoSans-v2.015/NotoSans-v2.015.zip"
-)
-FAMILY = "Lydskrift Sans"
-VERSION = "1.000"
-STYLES = ["Regular", "Bold"]
+RELEASES = "https://github.com/notofonts/latin-greek-cyrillic/releases/download/"
+FAMILIES = {  # Lydskrift family -> Noto source family
+    "Sans": "NotoSans",
+    "Serif": "NotoSerif",
+}
+NOTO_VERSION = "v2.015"
+VERSION = "1.100"
+WEIGHTS = [("Thin", 100), ("ExtraLight", 200), ("Light", 300), ("Regular", 400), ("Medium", 500),
+           ("SemiBold", 600), ("Bold", 700), ("ExtraBold", 800), ("Black", 900)]
+
+
+def style_name(weight: str, italic: bool) -> str:
+    """Noto's file style names: Regular, Italic, Bold, BoldItalic, LightItalic, …"""
+    if not italic:
+        return weight
+    return "Italic" if weight == "Regular" else weight + "Italic"
+
+
+STYLES = [(fam, w, it) for fam in FAMILIES for w, _ in WEIGHTS for it in (False, True)]
 
 # Unicode ranges kept from Noto Sans.
 UNICODES = [
@@ -76,17 +91,23 @@ PRECOMPOSED_STOD = {
 }
 
 
+def source_path(fam: str, weight: str, italic: bool) -> Path:
+    return SRC / f"{FAMILIES[fam]}-{style_name(weight, italic)}.ttf"
+
+
 def fetch_sources() -> None:
-    want = [SRC / f"NotoSans-{s}.ttf" for s in STYLES] + [SRC / "OFL.txt"]
-    if all(p.exists() for p in want):
-        return
     SRC.mkdir(parents=True, exist_ok=True)
-    print("downloading Noto Sans …", file=sys.stderr)
-    data = urllib.request.urlopen(NOTO_URL).read()
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        for s in STYLES:
-            (SRC / f"NotoSans-{s}.ttf").write_bytes(z.read(f"NotoSans/unhinted/ttf/NotoSans-{s}.ttf"))
-        (SRC / "OFL.txt").write_bytes(z.read("OFL.txt"))
+    for fam, noto in FAMILIES.items():
+        want = [source_path(fam, w, it) for f, w, it in STYLES if f == fam]
+        if all(p.exists() for p in want) and (SRC / "OFL.txt").exists():
+            continue
+        print(f"downloading {noto} …", file=sys.stderr)
+        url = f"{RELEASES}{noto}-{NOTO_VERSION}/{noto}-{NOTO_VERSION}.zip"
+        data = urllib.request.urlopen(url).read()
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for p in want:
+                p.write_bytes(z.read(f"{noto}/unhinted/ttf/{p.name}"))
+            (SRC / "OFL.txt").write_bytes(z.read("OFL.txt"))
 
 
 def inside_runs(font: TTFont, name: str, y: float, step: int = 2) -> list[tuple[int, int]]:
@@ -223,17 +244,24 @@ POINTED = {"v", "w", "V", "W"}
 TAILS = {"j", "y", "eng", "g", "p", "q"}
 
 
-def make_stod_glyphs(font: TTFont, bold: bool) -> list[str]:
+def make_stod_glyphs(font: TTFont, cursive: bool = False) -> list[str]:
+    """cursive: the letters end in an exit stroke rather than a foot (Serif
+    Italic), so the hook leaves from that stroke instead of from a stem."""
     hmtx = font["hmtx"]
     made = []
     vowels = VOWELS + [upper(v) for v in VOWELS]
     consonants = LOWER_CONS + [upper(c) for c in LOWER_CONS]
+    # italics: hooks are designed upright, then slanted with the letter.
+    # Measurements are taken in the slanted font and turned upright with `up`.
+    slant = math.tan(math.radians(-font["post"].italicAngle))
+    up = lambda x, y: x - y * slant  # noqa: E731
     stem_w = (lambda r: r[1] - r[0])(inside_runs(font, "n", 150)[-1])
     cup_w = 0.9 * stem_w + 70
-    depth = 165 if not bold else 175
+    depth = 150 + 0.17 * stem_w
     end_y = -55
 
     def add(base, ctrl, w):
+        ctrl = [(x + y * slant, y) for x, y in ctrl]
         glyph, xmin, xmax = draw_stroke(ctrl, w)
         hook_name = f"_hook.{base}"
         add_glyph(font, hook_name, glyph, 0)
@@ -250,26 +278,30 @@ def make_stod_glyphs(font: TTFont, bold: bool) -> list[str]:
             x0, _ = inside_runs(font, base, yy)[0]
             # where the loop crosses back: the descender stroke just below the baseline
             cx0, cx1 = inside_runs(font, base, -40)[-1]
-            add(base, tail_loop(x0 + 0.5 * stem_w, yy, (cx0 + cx1) / 2, cup_w * 0.85), stem_w * 0.8)
+            add(base, tail_loop(up(x0 + 0.5 * stem_w, yy), yy, up((cx0 + cx1) / 2, -40), cup_w * 0.85),
+                stem_w * 0.8)
             continue
         if base in POINTED:
             x0, x1 = inside_runs(font, base, 30)[-1]
-            add(base, cup((x0 + x1) / 2, 40, cup_w, depth * 0.9, end_y), min(x1 - x0, stem_w))
+            add(base, cup(up((x0 + x1) / 2, 30), 40, cup_w, depth * 0.9, end_y), min(x1 - x0, stem_w))
             continue
         if base in BOWLS:
-            x1 = inside_runs(font, base, 0.5 * stem_w)[-1][1]
+            y = 0.5 * stem_w
+            x1 = inside_runs(font, base, y)[-1][1]
             w = stem_w * 0.92
-            add(base, cup(x1 - 0.75 * w, 0.4 * stem_w, cup_w * 0.9, depth * 0.95, end_y), w)
+            add(base, cup(up(x1 - 0.75 * w, y), 0.4 * stem_w, cup_w * 0.9, depth * 0.95, end_y), w)
             continue
-        runs = [r for r in inside_runs(font, base, 150)
-                if r[1] - r[0] <= 1.8 * stem_w and is_inside(font, base, (r[0] + r[1]) / 2, 8)]
+        runs = [] if cursive else [r for r in inside_runs(font, base, 150)
+                if r[1] - r[0] <= 1.8 * stem_w
+                and is_inside(font, base, (r[0] + r[1]) / 2 - 142 * slant, 8)]
         if runs:
             x0, x1 = runs[-1]
-            add(base, cup((x0 + x1) / 2, 40, cup_w, depth, end_y), min(x1 - x0, stem_w * 1.1))
+            add(base, cup(up((x0 + x1) / 2, 150), 40, cup_w, depth, end_y), min(x1 - x0, stem_w * 1.1))
             continue
-        # anything else (slanted or rounded feet): hang it from the right of the foot
-        x1 = inside_runs(font, base, 0.5 * stem_w)[-1][1]
-        add(base, cup(x1 - 0.5 * stem_w, 0.4 * stem_w, cup_w, depth, end_y), stem_w)
+        # exit strokes, slanted or rounded feet: hang it from the right of the foot
+        y = 0.5 * stem_w
+        x1 = inside_runs(font, base, y)[-1][1]
+        add(base, cup(up(x1 - 0.5 * stem_w, y), 0.4 * stem_w, cup_w, depth, end_y), stem_w)
     return made
 
 
@@ -311,34 +343,46 @@ def feature_code(font: TTFont) -> str:
     return "\n".join(lines) + "\n"
 
 
-def rename(font: TTFont, style: str) -> None:
+def rename(font: TTFont, fam: str, weight: str, italic: bool) -> None:
     name = font["name"]
-    ps = f"LydskriftSans-{style}"
+    family = f"Lydskrift {fam}"
+    noto = FAMILIES[fam]
+    subfamily = (weight if weight != "Regular" else "") + (" Italic" if italic else "")
+    subfamily = subfamily.strip() or "Regular"
+    ps = f"Lydskrift{fam}-{style_name(weight, italic)}"
+    ribbi = weight in ("Regular", "Bold")
     copyright_ = (name.getDebugName(0) or "") + "; Lydskrift additions Copyright 2026 The Dansk Lydskrift Authors"
-    keep = {}
     for rec in list(name.names):
-        if rec.nameID in (7, 8, 9, 11, 12, 16, 17, 18, 21, 22, 25):
+        if rec.nameID in (1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 16, 17, 18, 21, 22, 25):
             name.removeNames(nameID=rec.nameID)
-    keep[0] = copyright_
-    keep[1] = FAMILY
-    keep[2] = style
-    keep[3] = f"{VERSION};LYDS;{ps}"
-    keep[4] = f"{FAMILY} {style}" if style != "Regular" else FAMILY
-    keep[5] = f"Version {VERSION}; based on Noto Sans 2.015"
-    keep[6] = ps
-    keep[8] = "Dansk Lydskrift (derived from Noto Sans by The Noto Project Authors)"
-    keep[10] = "Phonemic Danish spelling font with input ligatures. Derived from Noto Sans."
-    keep[11] = "https://github.com/ulfendk/dansk-lydskrift"
+    keep = {
+        0: copyright_,
+        # legacy (RIBBI) naming: non-RIBBI weights get their own family name
+        1: family if ribbi else f"{family} {weight}",
+        2: ("Bold " if weight == "Bold" else "") + ("Italic" if italic else ("" if weight == "Bold" else "Regular")),
+        3: f"{VERSION};LYDS;{ps}",
+        4: f"{family} {subfamily}" if subfamily != "Regular" else family,
+        5: f"Version {VERSION}; based on {noto} {NOTO_VERSION[1:]}",
+        6: ps,
+        8: f"Dansk Lydskrift (derived from {noto} by The Noto Project Authors)",
+        10: f"Phonemic Danish spelling font with input ligatures. Derived from {noto}.",
+        11: "https://github.com/ulfendk/dansk-lydskrift",
+        16: family,
+        17: subfamily,
+    }
+    keep[2] = keep[2].strip()
     for nid, value in keep.items():
         name.setName(value, nid, 3, 1, 0x409)
-        name.setName(value, nid, 1, 0, 0)
+        if nid < 16:
+            name.setName(value, nid, 1, 0, 0)
     font["head"].fontRevision = float(VERSION)
     if "CFF " in font:
         raise SystemExit("expected TrueType outlines")
 
 
-def build(style: str) -> None:
-    font = TTFont(SRC / f"NotoSans-{style}.ttf")
+def build(job: tuple[str, str, bool]) -> str:
+    fam, weight, italic = job
+    font = TTFont(source_path(fam, weight, italic))
     opts = subset.Options()
     opts.layout_features = ["kern", "mark", "mkmk"]
     opts.name_IDs = ["*"]
@@ -351,24 +395,47 @@ def build(style: str) -> None:
     sub.subset(font)
     if "GSUB" in font:
         del font["GSUB"]
-    made = make_stod_glyphs(font, bold=(style == "Bold"))
+    made = make_stod_glyphs(font, cursive=italic and fam == "Serif")
     addOpenTypeFeaturesFromString(font, feature_code(font), tables=["GSUB"])
-    rename(font, style)
+    rename(font, fam, weight, italic)
     font["post"].formatType = 2.0
     font["maxp"].recalc(font)
-    OUT.mkdir(parents=True, exist_ok=True)
-    ttf = OUT / f"LydskriftSans-{style}.ttf"
-    font.save(ttf)
+    stem = f"Lydskrift{fam}-{style_name(weight, italic)}"
+    font.save(OUT / f"{stem}.ttf")
     font.flavor = "woff2"
-    font.save(OUT / f"LydskriftSans-{style}.woff2")
-    print(f"{ttf.relative_to(ROOT)}: {len(made)} stød glyphs, {len(font.getGlyphOrder())} glyphs")
+    font.save(OUT / f"{stem}.woff2")
+    return f"{stem}: {len(made)} stød glyphs"
+
+
+def write_css() -> None:
+    rules = ["/* Lydskrift Sans and Lydskrift Serif: all weights, upright and italic.",
+             "   Use with font-variant-ligatures: common-ligatures contextual; */"]
+    for fam, weight, italic in STYLES:
+        stem = f"Lydskrift{fam}-{style_name(weight, italic)}"
+        rules.append(
+            f'@font-face {{ font-family: "Lydskrift {fam}"; font-weight: {dict(WEIGHTS)[weight]}; '
+            f'font-style: {"italic" if italic else "normal"}; font-display: swap; '
+            f'src: url({stem}.woff2) format("woff2"), url({stem}.ttf) format("truetype"); }}')
+    (OUT / "lydskrift.css").write_text("\n".join(rules) + "\n")
+
+
+def write_zip() -> None:
+    with zipfile.ZipFile(OUT / "Lydskrift-fonts.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        for fam, weight, italic in STYLES:
+            stem = f"Lydskrift{fam}-{style_name(weight, italic)}"
+            z.write(OUT / f"{stem}.ttf", f"Lydskrift/{fam}/{stem}.ttf")
+        z.write(SRC / "OFL.txt", "Lydskrift/OFL.txt")
 
 
 def main() -> None:
     fetch_sources()
-    for style in STYLES:
-        build(style)
+    OUT.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor() as pool:
+        for line in pool.map(build, STYLES):
+            print(line)
     (OUT / "OFL.txt").write_bytes((SRC / "OFL.txt").read_bytes())
+    write_css()
+    write_zip()
 
 
 if __name__ == "__main__":

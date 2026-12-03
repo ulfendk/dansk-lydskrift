@@ -16,8 +16,8 @@ FONTS = Path(__file__).resolve().parent.parent / "site" / "fonts"
 
 
 class Shaper:
-    def __init__(self, style: str = "Regular") -> None:
-        path = FONTS / f"LydskriftSans-{style}.ttf"
+    def __init__(self, style: str = "Regular", family: str = "Sans") -> None:
+        path = FONTS / f"Lydskrift{family}-{style}.ttf"
         self.tt = TTFont(path)
         self.gs = self.tt.getGlyphSet()
         self.hb = hb.Font(hb.Face(hb.Blob.from_file_path(str(path))))

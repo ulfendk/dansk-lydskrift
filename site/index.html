@@ -33,6 +33,7 @@
 <meta name="theme-color" content="#14213d">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/LydskriftSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/lydskrift.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -85,6 +86,15 @@
     </label>
     <div class="panel">
       <span class="panel-label">Lydskrift <span id="status" class="status"></span></span>
+      <div class="style-pick" role="group" aria-label="Font">
+        <select id="pick-family" aria-label="Family"><option value="Sans">Sans</option><option value="Serif">Serif</option></select>
+        <select id="pick-weight" aria-label="Weight">
+          <option value="100">Thin</option><option value="200">ExtraLight</option><option value="300">Light</option>
+          <option value="400" selected>Regular</option><option value="500">Medium</option><option value="600">SemiBold</option>
+          <option value="700">Bold</option><option value="800">ExtraBold</option><option value="900">Black</option>
+        </select>
+        <label><input type="checkbox" id="pick-italic"> <em>Italic</em></label>
+      </div>
       <div id="output" class="lyd output" aria-live="polite"></div>
       <div id="typed" class="typed" hidden></div>
     </div>
@@ -93,8 +103,11 @@
     <label><input type="checkbox" id="show-typed"> <span lang="da">Vis det, du skal taste</span><span lang="en">Show what you would type</span></label>
     <label><input type="checkbox" id="show-source" checked> <span lang="da">Markér gættede ord</span><span lang="en">Mark guessed words</span></label>
     <span class="spacer"></span>
+    <span class="copies">
     <button id="copy-typed" class="button small"><span lang="da">Kopiér til skrifttypen</span><span lang="en">Copy for the font</span></button>
     <button id="copy-unicode" class="button small ghost"><span lang="da">Kopiér som Unicode</span><span lang="en">Copy as Unicode</span></button>
+    <button id="copy-image" class="button small ghost"><span lang="da">Kopiér som billede</span><span lang="en">Copy as image</span></button>
+    </span>
   </div>
   <p class="legend" lang="da">Ord med <span class="src-compound">prikket understregning</span> er sat sammen af kendte dele.
     Ord med <span class="src-rules">bølget understregning</span> er gættet ud fra stavereglerne, uden stød.</p>
@@ -106,7 +119,11 @@
   <h2><span lang="da">Skriv selv</span><span lang="en">Type it yourself</span></h2>
   <p lang="da">Skrifttypen klarer arbejdet. Skriv et bogstav efterfulgt af <kbd>'</kbd> for at sætte en stødkrog på, eller af <kbd>^</kbd> for bogstavets variant.</p>
   <p lang="en">The font does the work. Type a letter followed by <kbd>'</kbd> to add a stød hook, or by <kbd>^</kbd> for its variant letter.</p>
-  <textarea class="lyd scratch" rows="2" spellcheck="false">Ja^j ta^ke for mad^'.  Hu's, bi'l, la^n^', sø^n, mæd^.</textarea>
+  <div class="scratch-wrap">
+    <textarea id="scratch" class="lyd scratch" rows="2" spellcheck="false">Ja^j ta^ke for mad^'.  Hu's, bi'l, la^n^', sø^n, mæd^.</textarea>
+    <button class="button small ghost img-btn" data-copy-image="#scratch" title=""><span lang="da">Kopiér som billede</span><span lang="en">Copy as image</span></button>
+    </span>
+  </div>
   <table class="input-table">
     <thead><tr>
       <th><span lang="da">Du taster</span><span lang="en">You type</span></th>
@@ -214,23 +231,33 @@
 
   <h3><span lang="da">Eksempeltekst</span><span lang="en">Sample text</span></h3>
   <div class="samples">
-    <p><span class="std">Rødgrød med fløde.</span><span class="lyd">Rød^grød^' mæd^ fløød^e.</span></p>
-    <p><span class="std">Hunden løber hjem.</span><span class="lyd">Hun'en løøbe^ jæm'.</span></p>
-    <p><span class="std">Jeg kan ikke lide kage.</span><span class="lyd">Ja^j kan' ege li' kaae.</span></p>
+    <p><span class="std">Rødgrød med fløde.</span><span class="lyd">Rød^grød^' mæd^ fløød^e.</span><button class="icon-btn" data-copy-image aria-label="Copy as image" title=""><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button></p>
+    <p><span class="std">Hunden løber hjem.</span><span class="lyd">Hun'en løøbe^ jæm'.</span><button class="icon-btn" data-copy-image aria-label="Copy as image" title=""><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button></p>
+    <p><span class="std">Jeg kan ikke lide kage.</span><span class="lyd">Ja^j kan' ege li' kaae.</span><button class="icon-btn" data-copy-image aria-label="Copy as image" title=""><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button></p>
   </div>
 </section>
 
 <section id="font" class="wrap">
   <h2><span lang="da">Skrifttypen</span><span lang="en">The font</span></h2>
-  <p lang="da"><strong>Lydskrift Sans</strong> bygger på Noto Sans. Den tilføjer en kroget udgave af hvert bogstav og de taste-ligaturer, der er beskrevet ovenfor.
+  <p lang="da"><strong>Lydskrift Sans</strong> og <strong>Lydskrift Serif</strong> bygger på Noto Sans og Noto Serif, i ni vægte fra Thin til Black, opret og kursiv: 36 snit i alt.
+    De tilføjer en kroget udgave af hvert bogstav og de taste-ligaturer, der er beskrevet ovenfor.
     Almindelig tekst forbliver almindelig tekst: det, der gemmes, er <code>hu's</code>, og først skrifttypen tegner det som <span class="lyd">hu's</span>.
     Den, der ikke har skrifttypen, ser stadig en læsbar stavemåde.</p>
-  <p lang="en"><strong>Lydskrift Sans</strong> is built on Noto Sans. It adds a hooked form of every letter and the input ligatures described above.
+  <p lang="en"><strong>Lydskrift Sans</strong> and <strong>Lydskrift Serif</strong> are built on Noto Sans and Noto Serif, in nine weights from Thin to Black, upright and italic: 36 styles in all.
+    They add a hooked form of every letter and the input ligatures described above.
     Plain text stays plain text: what is stored is <code>hu's</code>, and only the font draws it as <span class="lyd">hu's</span>.
     Anyone without the font still sees a readable spelling.</p>
+  <div class="specimen-controls">
+    <div class="seg" role="group" aria-label="Family">
+      <button type="button" data-spec-family="Sans" class="on">Sans</button>
+      <button type="button" data-spec-family="Serif">Serif</button>
+    </div>
+    <label><input type="checkbox" id="spec-italic"> <em>Italic</em></label>
+    <input id="spec-text" class="spec-text" value="Hun'en løøbe^ jæm'." aria-label="Specimen text" spellcheck="false">
+  </div>
+  <div id="waterfall" class="waterfall"></div>
   <p class="downloads">
-    <a class="button primary" href="fonts/LydskriftSans-Regular.ttf" download>Lydskrift Sans Regular (TTF)</a>
-    <a class="button primary" href="fonts/LydskriftSans-Bold.ttf" download>Lydskrift Sans Bold (TTF)</a>
+    <a class="button primary" href="fonts/Lydskrift-fonts.zip" download><span lang="da">Hent hele familien (ZIP, TTF)</span><span lang="en">Download the whole family (ZIP, TTF)</span></a>
   </p>
   <div class="howto">
     <div>
@@ -250,11 +277,9 @@
     </div>
     <div>
       <h4><span lang="da">På en hjemmeside</span><span lang="en">On a web page</span></h4>
-      <pre><code>@font-face {
-  font-family: "Lydskrift Sans";
-  src: url(LydskriftSans-Regular.woff2);
-}
-.lyd { font-family: "Lydskrift Sans";
+      <pre><code>&lt;link rel="stylesheet" href="https://ulfendk.github.io/dansk-lydskrift/fonts/lydskrift.css"&gt;
+
+.lyd { font-family: "Lydskrift Serif";
   font-variant-ligatures: common-ligatures contextual; }</code></pre>
     </div>
   </div>
@@ -281,10 +306,10 @@
 </main>
 
 <footer class="wrap">
-  <p lang="da">Skrifttype: Lydskrift Sans, afledt af <a href="https://notofonts.github.io/">Noto Sans</a> af The Noto Project Authors, under <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.
+  <p lang="da">Skrifttyper: Lydskrift Sans og Lydskrift Serif, afledt af <a href="https://notofonts.github.io/">Noto Sans og Noto Serif</a> af The Noto Project Authors, under <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.
     Udtaler: <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-26/">NST's danske udtaleleksikon</a>, Språkbanken ved Nasjonalbiblioteket i Norge (CC0).
     Kode: MIT. <a href="https://github.com/ulfendk/dansk-lydskrift">github.com/ulfendk/dansk-lydskrift</a></p>
-  <p lang="en">Font: Lydskrift Sans, derived from <a href="https://notofonts.github.io/">Noto Sans</a> by the Noto Project Authors, under the <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.
+  <p lang="en">Fonts: Lydskrift Sans and Lydskrift Serif, derived from <a href="https://notofonts.github.io/">Noto Sans and Noto Serif</a> by the Noto Project Authors, under the <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.
     Pronunciations: the <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-26/">NST Danish pronunciation lexicon</a>, Språkbanken at the National Library of Norway (CC0).
     Code: MIT. <a href="https://github.com/ulfendk/dansk-lydskrift">github.com/ulfendk/dansk-lydskrift</a></p>
 </footer>
