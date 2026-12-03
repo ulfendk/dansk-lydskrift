@@ -28,7 +28,7 @@ def main() -> None:
     line(reg, "DANSK LYDSKRIFT", 80, 110, 30, ACCENT)
     # the hero: standard spelling, then the same sentence as it sounds
     line(reg, "Hunden løber hjem.", 80, 230, 54, MUTED)
-    line(bold, "Hun'en løøbe jæm'.", 80, 360, 112, INK)
+    line(bold, "Hun'en løøbe^ jæm'.", 80, 360, 112, INK)
     line(reg, "Skriv dansk, som det udtales: hver vokal, hver længde, hvert stød.", 80, 470, 33, INK)
     line(reg, "Write Danish the way it is spoken. A font and a converter.", 80, 520, 33, MUTED)
     # stød hook motif, bottom right

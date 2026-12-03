@@ -1,6 +1,6 @@
 """Render text in Lydskrift Sans to SVG (shaped with HarfBuzz), for proofs and the social banner.
 
-    uv run --with fonttools,uharfbuzz python font/render.py out.svg "Hun'en løøbe jem'" ["line 2" …]
+    uv run --with fonttools,uharfbuzz python font/render.py out.svg "Hun'en løøbe^ jæm'" ["line 2" …]
 """
 
 from __future__ import annotations

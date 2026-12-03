@@ -17,6 +17,8 @@ CASES = {
     "a^'": ["acircumflex.stod"],
     "A^'": ["Acircumflex.stod"],
     "ø^": ["odieresis"],
+    "e^": ["ecircumflex"],
+    "løøbe^": ["l", "oslash", "oslash", "b", "ecircumflex"],
     "Ø^": ["Odieresis"],
     "d^": ["eth"],
     "d^'": ["eth.stod"],

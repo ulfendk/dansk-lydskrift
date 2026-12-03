@@ -8,7 +8,7 @@ It comes with:
 - **A website** in Danish and English (Danish is chosen automatically for browsers that prefer it) presenting the system, with the converter embedded: <https://ulfendk.github.io/dansk-lydskrift/>
 
 ```
-Hunden løber hjem.    →   Hun'en løøbe jæm'.   (rendered: Huņen løøbe jæm̨.)
+Hunden løber hjem.    →   Hun'en løøbe^ jæm'.  (rendered: Hun̨en løøbê jæm̨.)
 Rødgrød med fløde.    →   Rød^grød^' mæd^ fløød^e.
 ```
 

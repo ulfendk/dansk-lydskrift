@@ -30,9 +30,15 @@ test("SAMPA: stops are b d g in onsets and p t k in codas", () => {
 test("SAMPA: the two meanings of 6", () => {
   assert.equal(sampaToLydskrift('"mo6'), "moo"); // r after a vowel: the vowel you hear, long
   assert.equal(sampaToLydskrift('"he6?'), "hæ'"); // ... with stød: hooked
-  assert.equal(sampaToLydskrift('"l2:$b6'), "løøbe"); // unstressed final -er
+  assert.equal(sampaToLydskrift('"l2:$b6'), "løøbe^"); // unstressed final -er: ê, not schwa
   assert.equal(sampaToLydskrift('"6w'), "åv"); // stressed short open o
-  assert.equal(sampaToLydskrift('fQ$"tEl?$6$6n'), "fåtæl'een"); // no merging across syllables
+  assert.equal(sampaToLydskrift('fQ$"tEl?$6$6n'), "fåtæl'e^e^n"); // no merging across syllables
+});
+
+test("løber and løbe are told apart by the vocalised r", () => {
+  assert.equal(convertWord("løber", lexicon).text, "løøbe^");
+  assert.equal(convertWord("løbe", lexicon).text, "løøbe");
+  assert.equal(rulesToLydskrift("snopper"), "snope^");
 });
 
 test("concept document examples", () => {
@@ -45,14 +51,14 @@ test("concept document examples", () => {
 });
 
 test("running text keeps case and punctuation", () => {
-  assert.equal(convert("Hunden løber hjem.", lexicon).text, "Hun'en løøbe jæm'.");
+  assert.equal(convert("Hunden løber hjem.", lexicon).text, "Hun'en løøbe^ jæm'.");
   assert.equal(convert("HUND!", lexicon).text, "HUN'!");
   assert.equal(convert("Rødgrød med fløde", lexicon).text, "Rød^grød^' mæd^ fløød^e");
 });
 
 test("literal apostrophes and carets are escaped", () => {
   assert.equal(escapeLiteral("it's ^"), "it''s ^^");
-  assert.equal(convert("Peter's", lexicon).text, "Pe'de''s");
+  assert.equal(convert("Peter's", lexicon).text, "Pe'de^''s");
 });
 
 test("unknown compounds are split into known words", () => {
@@ -72,5 +78,6 @@ test("rule fallback for words nobody has heard of", () => {
 test("Unicode approximation", () => {
   assert.equal(toUnicode("Rød^grød^' mæd^"), "Røðgrøð̨ mæð");
   assert.equal(toUnicode("hu's la^n^'"), "hųs lâŋ̨");
+  assert.equal(toUnicode("løøbe^"), "løøbê");
   assert.equal(toUnicode("Pe'de''s ^^"), "Pęde's ^");
 });

@@ -21,8 +21,8 @@ const RULES = [
   [/ej/g, "a^j"], [/øj/g, "ø^j"], [/eg/g, "a^j"], [/av(?=$|[^aeiouyæøå])/g, "a^v"],
   // soft d after a vowel
   [/([aeiouyæøå])d(?=$|[^d])/g, "$1d^"], [/dd/g, "d^"],
-  // r after a vowel is vocalised: -er at the end becomes e, otherwise it colours the vowel
-  [/er$/, "e"], [/([aeiouyæøå])r(?=$|[^aeiouyæøå])/g, "$1"],
+  // r after a vowel is vocalised: -er at the end becomes ê, otherwise it colours the vowel
+  [/er$/, "e^"], [/([aeiouyæøå])r(?=$|[^aeiouyæøå])/g, "$1"],
   // short i before two consonants sounds like e (fisk -> fesk)
   [/i(?=(nd|sk|st|kk|ll|mm|tt))/g, "e"],
   // unaspirated stops after s

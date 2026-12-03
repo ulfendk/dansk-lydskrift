@@ -100,10 +100,12 @@ export function convert(text, lexicon) {
 
 // Lydskrift input text -> Unicode approximation (for places where the font
 // is not available). Hooks use the combining ogonek, U+0328.
-const VARIANT_UNI = { "a^": "â", "A^": "Â", "ø^": "ö", "Ø^": "Ö", "d^": "ð", "D^": "Ð", "n^": "ŋ", "N^": "Ŋ" };
+const VARIANT_UNI = {
+  "a^": "â", "A^": "Â", "e^": "ê", "E^": "Ê", "ø^": "ö", "Ø^": "Ö", "d^": "ð", "D^": "Ð", "n^": "ŋ", "N^": "Ŋ",
+};
 export function toUnicode(lyd) {
   return lyd
-    .replace(/\^\^|''|’’|[aAøØdDnN]\^/g, (m) => (m === "^^" ? "^" : m === "''" ? "\u0000Q" : m === "’’" ? "\u0000R" : VARIANT_UNI[m]))
+    .replace(/\^\^|''|’’|[aAeEøØdDnN]\^/g, (m) => (m === "^^" ? "^" : m === "''" ? "\u0000Q" : m === "’’" ? "\u0000R" : VARIANT_UNI[m]))
     .replace(/(\p{L})['’]/gu, "$1̨")
     .replace(/\u0000Q/g, "'")
     .replace(/\u0000R/g, "’")

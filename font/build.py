@@ -7,8 +7,8 @@ Run from the repository root:
 What it does:
   1. downloads Noto Sans (OFL) into font/source/ if it is not there yet,
   2. subsets it to Latin,
-  3. adds a hooked ".stod" variant of every letter (an ogonek on vowels, a
-     descending tail on consonants with a stem on the baseline),
+  3. adds a hooked ".stod" variant of every letter: one U-turn hook shape,
+     leaving the letter where the pen does (see make_stod_glyphs),
   4. replaces GSUB with the Lydskrift input ligatures (see SPEC.md):
         <letter>'  -> letter with stød hook
         a^ ø^ d^ n^ -> â ö ð ŋ   (and capitals)
@@ -55,22 +55,19 @@ UNICODES = [
     0x20AC, 0x2122, 0x2190, 0x2192, 0x2212, 0x25CC, 0xFEFF,
 ]
 
-VOWELS = ["a", "e", "i", "o", "u", "y", "ae", "oslash", "aring", "acircumflex", "odieresis"]
-# Precomposed ogonek letters Noto already designed; reused for the stød vowel.
-PRECOMPOSED = {"a": "aogonek", "e": "eogonek", "i": "iogonek", "u": "uogonek", "o": "uni01EB",
-               "A": "Aogonek", "E": "Eogonek", "I": "Iogonek", "U": "Uogonek", "O": "uni01EA"}
+VOWELS = ["a", "e", "i", "o", "u", "y", "ae", "oslash", "aring", "acircumflex", "ecircumflex", "odieresis"]
 LOWER_CONS = list("bcdfghjklmnpqrstvwxz") + ["eth", "eng"]
 
 
 def upper(name: str) -> str:
-    special = {"ae": "AE", "oslash": "Oslash", "aring": "Aring", "acircumflex": "Acircumflex",
+    special = {"ae": "AE", "oslash": "Oslash", "aring": "Aring", "acircumflex": "Acircumflex", "ecircumflex": "Ecircumflex",
                "odieresis": "Odieresis", "eth": "Eth", "eng": "Eng"}
     return special.get(name, name.upper())
 
 
 VARIANTS = {  # base + ^  ->  variant letter
-    "a": "acircumflex", "oslash": "odieresis", "d": "eth", "n": "eng",
-    "A": "Acircumflex", "Oslash": "Odieresis", "D": "Eth", "N": "Eng",
+    "a": "acircumflex", "e": "ecircumflex", "oslash": "odieresis", "d": "eth", "n": "eng",
+    "A": "Acircumflex", "E": "Ecircumflex", "Oslash": "Odieresis", "D": "Eth", "N": "Eng",
 }
 # Unicode letters that already mean "letter with stød" are drawn the same way.
 PRECOMPOSED_STOD = {
@@ -137,54 +134,58 @@ def _smoothstep(a, b, t):
     return x * x * (3 - 2 * x)
 
 
-def draw_hook(cx: float, w: float, top: float, depth: float, radius: float, taper: float = 0.62) -> tuple[Glyph, float]:
-    """The stød hook as a pen stroke: it carries on down out of the letter at
-    x = cx with the letter's own stroke width w, turns at `depth` below the
-    baseline and flicks up to the right, thinning towards a rounded tip.
-    Returns the glyph and its rightmost x."""
-    yb = -depth
-    ctrl = [(cx, top), (cx, yb - 0.08 * radius), (cx + 0.7 * radius, yb - 0.08 * radius),
-            (cx + 1.15 * radius, yb + 0.62 * radius)]
-    n = 14
+def draw_stroke(ctrl, w: float, taper: float = 0.5) -> tuple[Glyph, float, float]:
+    """A pen stroke along the cubic `ctrl`, starting at width w and thinning
+    by `taper` towards a rounded tip. Returns (glyph, xmin, xmax)."""
+    n = 16
     left, right = [], []
     for i in range(n + 1):
         t = i / n
         x, y = _cubic(ctrl, t)
         dx, dy = _cubic_d(ctrl, t)
         ln = math.hypot(dx, dy) or 1
-        nx, ny = -dy / ln, dx / ln  # normal: points right of a downward stroke
-        half = w * (1 - taper * _smoothstep(0.25, 1.0, t)) / 2
+        nx, ny = -dy / ln, dx / ln
+        half = w * (1 - taper * _smoothstep(0.2, 1.0, t)) / 2
         right.append((x + nx * half, y + ny * half))
         left.append((x - nx * half, y - ny * half))
     ex, ey = _cubic(ctrl, 1.0)
     dx, dy = _cubic_d(ctrl, 1.0)
     ln = math.hypot(dx, dy)
-    tip_half = w * (1 - taper) / 2
-    cap = (ex + dx / ln * tip_half * 1.6, ey + dy / ln * tip_half * 1.6)
-    r = lambda pts: [(round(a), round(b)) for a, b in pts]  # noqa: E731
-    right, left, cap = r(right), r(left), r([cap])[0]
+    tip = w * (1 - taper) / 2 * 1.5
+    cap = (ex + dx / ln * tip, ey + dy / ln * tip)
+    rnd = lambda pts: [(round(a), round(b)) for a, b in pts]  # noqa: E731
+    right, left, cap = rnd(right), rnd(left), rnd([cap])[0]
+    # TrueType wants outer contours clockwise (negative signed area)
+    poly = right + [cap] + left[::-1]
+    area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]))
     pen = TTGlyphPen(None)
-    pen.moveTo(right[0])
-    pen.qCurveTo(*right[1:-1], right[-1])
-    pen.qCurveTo(cap, left[-1])
-    pen.qCurveTo(*left[-2:0:-1], left[0])
+    if area > 0:
+        pen.moveTo(left[0])
+        pen.qCurveTo(*left[1:-1], left[-1])
+        pen.qCurveTo(cap, right[-1])
+        pen.qCurveTo(*right[-2:0:-1], right[0])
+    else:
+        pen.moveTo(right[0])
+        pen.qCurveTo(*right[1:-1], right[-1])
+        pen.qCurveTo(cap, left[-1])
+        pen.qCurveTo(*left[-2:0:-1], left[0])
     pen.closePath()
-    xmax = max(p[0] for p in right + left + [cap])
-    return pen.glyph(), xmax
+    xs = [p[0] for p in right + left + [cap]]
+    return pen.glyph(), min(xs), max(xs)
 
 
-def ogonek_offset(font: TTFont, precomposed: str) -> float:
-    """Where Noto puts the ogonek in a precomposed letter, as an x offset of the
-    ogonek glyph (measured on the part of the outline below the baseline)."""
-    gs = font.getGlyphSet()
+def cup(x: float, y0: float, width: float, depth: float, end_y: float):
+    """Control points of the stød hook: down from (x, y0), round a bottom at
+    -depth and back up on the right to end_y, pointing upwards."""
+    c = (-8 * depth - y0 - end_y) / 6
+    return [(x, y0), (x, c), (x + width, c), (x + width, end_y)]
 
-    def low_xmin(name):
-        pen = DecomposingRecordingPen(gs)
-        gs[name].draw(pen)
-        xs = [pt[0] for _op, args in pen.value for pt in args if isinstance(pt, tuple) and pt[1] < -60]
-        return min(xs)
 
-    return low_xmin(precomposed) - low_xmin("ogonek")
+def tail_loop(x: float, y: float, cross_x: float, a: float):
+    """Control points continuing a descender tail that ends heading left: as in
+    handwriting, it loops back up and crosses its own stem just below the
+    baseline, leaving to the right."""
+    return [(x, y), (x - a, y + 0.3 * a), (cross_x - 0.6 * a, -40), (cross_x + 0.85 * a, -10)]
 
 
 def add_glyph(font: TTFont, name: str, glyph: Glyph, width: int, lsb: int | None = None) -> None:
@@ -210,16 +211,16 @@ def composite(parts: list[tuple[str, int, int]]) -> Glyph:
     return g
 
 
-# How each letter gets its hook. The hook always leaves the letter where the pen
-# would: from the foot of a stem, from the point of a v, or (as an ogonek) from
-# the bottom of a bowl.
-BOWL_REF = {  # bowl letter -> (reference letter with a Noto ogonek, how to align)
-    "ae": ("e", "right"), "oslash": ("o", "center"), "odieresis": ("o", "center"), "eth": ("o", "center"),
-    "AE": ("E", "right"), "Oslash": ("O", "center"), "Odieresis": ("O", "center"),
-}
-POINTED = {"v", "w", "y", "V", "W"}
-LEFT_STEM = {"eng"}  # ŋ: its right stem is the descender, so hook the left one
-BRANCH = {"j"}  # j: the stem runs on into the descender, so the hook branches off its right side
+# The stød hook has one shape everywhere: a small U-turn below the letter that
+# ends pointing back up. No Latin letter has it, so it never reads as part of
+# another letter. It leaves the letter where the pen does:
+#   letters standing on the line: the (rightmost) stem or leg runs on into it;
+#   bowls: it hangs from the lower right of the bowl;
+#   descenders: the tail carries on round and curls up.
+BOWLS = {"o", "e", "ecircumflex", "ae", "oslash", "odieresis", "eth", "c", "s",
+         "O", "AE", "Oslash", "Odieresis", "C", "S", "G", "Q"}
+POINTED = {"v", "w", "V", "W"}
+TAILS = {"j", "y", "eng", "g", "p", "q"}
 
 
 def make_stod_glyphs(font: TTFont, bold: bool) -> list[str]:
@@ -228,70 +229,47 @@ def make_stod_glyphs(font: TTFont, bold: bool) -> list[str]:
     vowels = VOWELS + [upper(v) for v in VOWELS]
     consonants = LOWER_CONS + [upper(c) for c in LOWER_CONS]
     stem_w = (lambda r: r[1] - r[0])(inside_runs(font, "n", 150)[-1])
-    ref_dx = {"o": ogonek_offset(font, "uni01EB"), "e": ogonek_offset(font, "eogonek"),
-              "O": ogonek_offset(font, "uni01EA"), "E": ogonek_offset(font, "Eogonek")}
-    depth, radius = (150, 1.35 * stem_w) if not bold else (160, 1.1 * stem_w)
-    hooks = 0
+    cup_w = 0.9 * stem_w + 70
+    depth = 165 if not bold else 175
+    end_y = -55
 
-    def add_hook(base, cx, w, top, d, rad):
-        nonlocal hooks
-        hook, xmax = draw_hook(cx, w, top, d, rad)
+    def add(base, ctrl, w):
+        glyph, xmin, xmax = draw_stroke(ctrl, w)
         hook_name = f"_hook.{base}"
-        add_glyph(font, hook_name, hook, 0)
-        width = hmtx[base][0]
-        # let the tip overhang into the next letter's space a little, like an ogonek
-        new_w = max(width, round(xmax - 0.35 * stem_w))
-        add_glyph(font, base + ".stod", composite([(base, 0, 0), (hook_name, 0, 0)]), new_w, hmtx[base][1])
-        hooks += 1
+        add_glyph(font, hook_name, glyph, 0)
+        new_w = max(hmtx[base][0], round(xmax + 0.25 * stem_w))
+        add_glyph(font, base + ".stod", composite([(base, 0, 0), (hook_name, 0, 0)]),
+                  new_w, min(hmtx[base][1], round(xmin)))
+        made.append(base + ".stod")
 
     for base in vowels + consonants:
-        name = base + ".stod"
-        if base in PRECOMPOSED:  # ą ę į ǫ ų and capitals: Noto's own design
-            src = PRECOMPOSED[base]
-            add_glyph(font, name, composite([(src, 0, 0)]), hmtx[src][0], hmtx[src][1])
-            made.append(name)
-            continue
-        if base in ("aring", "acircumflex", "Aring", "Acircumflex"):  # same foot as a / A
-            ref = "aogonek" if base.islower() else "Aogonek"
-            dx = ogonek_offset(font, ref)
-            add_glyph(font, name, composite([(base, 0, 0), ("ogonek", round(dx), 0)]), hmtx[ref][0], hmtx[base][1])
-            made.append(name)
-            continue
-        if base in BOWL_REF:
-            ref, align = BOWL_REF[base]
-            bx0, _, bx1, _ = bounds(font, base)
-            rx0, _, rx1, _ = bounds(font, ref)
-            shift = (bx1 - rx1) if align == "right" else ((bx0 + bx1) - (rx0 + rx1)) / 2
-            dx = round(ref_dx[ref] + shift)
-            add_glyph(font, name, composite([(base, 0, 0), ("ogonek", dx, 0)]), hmtx[base][0], hmtx[base][1])
-            made.append(name)
+        _, ymin, _, _ = bounds(font, base)
+        if base in TAILS and ymin < -100:
+            # the tail's end: the leftmost ink a little above its lowest point
+            yy = ymin + 0.45 * stem_w
+            x0, _ = inside_runs(font, base, yy)[0]
+            # where the loop crosses back: the descender stroke just below the baseline
+            cx0, cx1 = inside_runs(font, base, -40)[-1]
+            add(base, tail_loop(x0 + 0.5 * stem_w, yy, (cx0 + cx1) / 2, cup_w * 0.85), stem_w * 0.8)
             continue
         if base in POINTED:
-            runs = inside_runs(font, base, 12)
-            x0, x1 = runs[-1]
-            w = min(x1 - x0, stem_w)
-            add_hook(base, (x0 + x1) / 2, w, 40, depth * 0.72, radius * 0.85)
-            made.append(name)
+            x0, x1 = inside_runs(font, base, 30)[-1]
+            add(base, cup((x0 + x1) / 2, 40, cup_w, depth * 0.9, end_y), min(x1 - x0, stem_w))
             continue
-        # stems: runs a little above the baseline that also reach down to it
+        if base in BOWLS:
+            x1 = inside_runs(font, base, 0.5 * stem_w)[-1][1]
+            w = stem_w * 0.92
+            add(base, cup(x1 - 0.75 * w, 0.4 * stem_w, cup_w * 0.9, depth * 0.95, end_y), w)
+            continue
         runs = [r for r in inside_runs(font, base, 150)
                 if r[1] - r[0] <= 1.8 * stem_w and is_inside(font, base, (r[0] + r[1]) / 2, 8)]
         if runs:
-            x0, x1 = runs[0] if base in LEFT_STEM else runs[-1]
-            if base in BRANCH:
-                w = (x1 - x0) * 0.8
-                add_hook(base, x1 - w / 2, w, 0, depth * 0.55, radius * 0.8)
-            else:
-                add_hook(base, (x0 + x1) / 2, x1 - x0, 60, depth, radius)
-            made.append(name)
+            x0, x1 = runs[-1]
+            add(base, cup((x0 + x1) / 2, 40, cup_w, depth, end_y), min(x1 - x0, stem_w * 1.1))
             continue
-        # anything else (rounded feet: c, s, J …): an ogonek under the right side
-        xmin, _, xmax, _ = bounds(font, base)
-        _, _, ogx_max, _ = bounds(font, "ogonek")
-        dx = round(xmax + 25 - ogx_max)
-        add_glyph(font, name, composite([(base, 0, 0), ("ogonek", dx, 0)]),
-                  max(hmtx[base][0], dx + ogx_max + 15), hmtx[base][1])
-        made.append(name)
+        # anything else (slanted or rounded feet): hang it from the right of the foot
+        x1 = inside_runs(font, base, 0.5 * stem_w)[-1][1]
+        add(base, cup(x1 - 0.5 * stem_w, 0.4 * stem_w, cup_w, depth, end_y), stem_w)
     return made
 
 
@@ -369,7 +347,7 @@ def build(style: str) -> None:
     opts.glyph_names = True
     opts.hinting = False
     sub = subset.Subsetter(opts)
-    sub.populate(unicodes=UNICODES, glyphs=["ogonek", "uni01EB", "uni01EA"])
+    sub.populate(unicodes=UNICODES)
     sub.subset(font)
     if "GSUB" in font:
         del font["GSUB"]

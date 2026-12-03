@@ -6,6 +6,8 @@
 //
 // "6" is two sounds in NST: a short open o (godt "g6d, og "6w) in a stressed
 // syllable, and the vocalised r [ɐ] everywhere else (her "he6?, løber "l2:$b6).
+// After a vowel it colours that vowel (mor -> moo); on its own it is written
+// e^ (ê), distinct from the schwa e (løber -> løøbe^, løbe -> løøbe).
 
 const VOWEL = {
   i: "i", e: "e", E: "æ", a: "a", A: "a^", O: "å", Q: "å", o: "o",
@@ -66,7 +68,9 @@ export function sampaToLydskrift(tr) {
     let letter;
     if (s.vowel) {
       if (s.rColoured) letter = R_COLOURED[s.ph];
-      else if (s.ph === "6") letter = s.stressed ? "å" : "e";
+      // stressed 6 is a short open o; unstressed it is the vocalised r of -er
+      // (løber), which is more open than schwa (løbe) and gets its own letter
+      else if (s.ph === "6") letter = s.stressed ? "å" : "e^";
       else letter = VOWEL[s.ph];
       if (s.stod) out += letter + "'"; // a hooked vowel is understood as long
       else out += s.long ? letter + letter : letter;

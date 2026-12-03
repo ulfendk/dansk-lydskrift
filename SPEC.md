@@ -19,30 +19,32 @@ Lydskrift is stored as plain text that anyone can type. The **Lydskrift Sans** f
 |---|---|---|
 | `a' e' i' o' u' y' æ' ø' å'` | ą ę į ǫ ų y̨ æ̨ ø̨ ą̊ | long vowel with stød (a hooked vowel is long, so it is never doubled) |
 | `l' m' n' n^' d^' v' j' r'` | ļ m̨ ņ ŋ̨ ð̨ v̨ j̨ ŗ | stød on a consonant after a short vowel |
-| `a^` `ø^` `d^` `n^` | â ö ð ŋ | back a, open ø, soft d, ng |
-| `A^` `Ø^` `D^` `N^` | Â Ö Ð Ŋ | capitals |
+| `a^` `e^` `ø^` `d^` `n^` | â ê ö ð ŋ | back a, vocalised r, open ø, soft d, ng |
+| `A^` `E^` `Ø^` `D^` `N^` | Â Ê Ö Ð Ŋ | capitals |
 | `''` `^^` | ' ^ | a literal apostrophe or caret |
 
 - A modifier can follow another: `a^'` is â with stød.
 - A typographic apostrophe `’`, the kind autocorrect inserts, works like `'`.
-- The real letters â ö ð ŋ, and the precomposed ņ ļ ŗ ţ ḑ, are accepted too.
+- The real letters â ê ö ð ŋ, and the precomposed ņ ļ ŗ ţ ḑ, are accepted too.
 - Long vowels are written twice: `fløød^e`. Long vowels with stød are written once, hooked: `hu's`.
 
 ### How the hook is drawn
 
-The hook leaves the letter where the pen would leave it:
+The hook has one shape everywhere: a small U-turn below the letter that ends pointing back up.
+No Latin letter has that shape, so it reads as the stød mark and never as part of another letter.
+It leaves the letter where the pen does:
 
-- **Stems** (l m n d, and ŋ's left stem): the stem carries on below the baseline, turns and flicks up to the right, thinning like a pen stroke.
-  j, whose stem already runs into its descender, gets a small curl branching off to the right.
-- **Bowls** (e o ø ö æ ð) and **a i u å â**: an ogonek, placed where Noto Sans places its own in ę ǫ ą.
-- **Points** (v, and y where its arms meet): a short curl that rises again. It never reads as a descender, so v with stød stays distinct from y.
+- **Letters standing on the line** (n m l d a i u å â; v at its point): the last stroke carries on down, turns and rises again.
+- **Bowls** (o e ø ö æ ð): the turn hangs from the lower right of the bowl.
+- **Descenders** (j y ŋ): as in handwriting, the tail loops back up and crosses its own stroke just below the line.
 
 ## Vowels
 
 | Letter | Type | Sound | Example |
 |---|---|---|---|
 | i | `i` | close i | lige → `liie` |
-| e | `e` | close e, and the unstressed schwa | se → `se'`, kage → `kaae` |
+| e | `e` | close e, and the unstressed schwa | se → `se'`, kage → `kaae`, løbe → `løøbe` |
+| ê | `e^` | the vocalised r of an unstressed *-er*, more open than schwa | løber → `løøbe^`, fortæller → `fåtæl'e^` |
 | æ | `æ` | open e | hjem → `jæm'` |
 | a | `a` | front a | kat → `kat` |
 | â | `a^` | back a | tak → `ta^k` |
@@ -87,7 +89,7 @@ Silent letters disappear: hvad → `vad^`, hjul → `ju'l`, mand → `man'`.
 | `?` (stød) | `'` after the stød-bearing letter; a long vowel is then written once |
 | `6` in a stressed syllable, not after a vowel | `å` (short open o, as in *godt*) |
 | `6` after a vowel in the same syllable | that vowel, long (e/E → æ) |
-| `6` elsewhere | `e` |
+| `6` elsewhere (unstressed vocalised r) | `e^` (ê) |
 | `D N w R` | `d^ n^ v r` |
 | `s'` (palatal) | `sj` |
 | `b d g` at the end of a syllable | `p t k` |
@@ -95,5 +97,4 @@ Silent letters disappear: hvad → `vad^`, hjul → `ju'l`, mand → `man'`.
 ## Open questions
 
 - Should â and å merge, for a simpler but slightly lossy spelling?
-- Should the vocalised r of *-er* get a letter of its own, separate from schwa?
 - Regional variation in stød: the hook is written where the speaker has it.
