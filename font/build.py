@@ -32,6 +32,7 @@ from fontTools import subset
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.pointInsidePen import PointInsidePen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
@@ -241,44 +242,100 @@ def _rect(x0, y0, x1, y1) -> SkPath:
     return p
 
 
-def foot_serif(font: TTFont, name: str, x0: float, x1: float):
-    """If the stem x0..x1 stands on a foot serif, return the serif's box
-    (fx0, fx1, height), else None."""
-    cx = (x0 + x1) / 2
-    run = next((r for r in inside_runs(font, name, 6) if r[0] <= cx <= r[1]), None)
-    if not run or (run[1] - run[0]) < 1.3 * (x1 - x0):
-        return None
-    # climb until the ink around the stem is no wider than the stem itself:
-    # that is where the serif's bracket ends
-    stem = x1 - x0
-    h = 6
-    while h < 250:
-        r = next((r for r in inside_runs(font, name, h) if r[0] <= cx <= r[1]), None)
-        if not r or r[1] - r[0] <= stem + 6:
-            break
-        h += 4
-    return run[0], run[1], h
+class Upright:
+    """A glyph outline with the italic slant taken out, for measuring and
+    cutting; `glyph()` puts the slant back."""
+
+    def __init__(self, font: TTFont, name: str, slant: float) -> None:
+        self.slant = slant
+        gs = font.getGlyphSet()
+        self.path = SkPath()
+        gs[name].draw(TransformPen(self.path.getPen(glyphSet=gs), (1, 0, -slant, 1, 0, 0)))
+        self.xmin, _, self.xmax, _ = self.path.bounds
+
+    def runs(self, y: float, step: float = 2) -> list[tuple[float, float]]:
+        out, start, x = [], None, self.xmin - 4
+        while x <= self.xmax + 4:
+            ins = self.path.contains((x, y))
+            if ins and start is None:
+                start = x
+            elif not ins and start is not None:
+                out.append((start, x - step))
+                start = None
+            x += step
+        return out
+
+    def run_at(self, x: float, y: float):
+        return next((r for r in self.runs(y) if r[0] - 2 <= x <= r[1] + 2), None)
+
+    def glyph(self, path: SkPath) -> Glyph:
+        tt = TTGlyphPen(None)
+        path.draw(TransformPen(Cu2QuPen(tt, 1.0, reverse_direction=False), (1, 0, self.slant, 1, 0, 0)))
+        return tt.glyph()
 
 
-def unserifed_with_hook(font: TTFont, base: str, hook: Glyph, stem: tuple[float, float], serif) -> Glyph:
-    """The base letter with the foot serif under its hooked stem cut away and
-    the hook joined on, as one outline: the pen goes from the stem straight
-    into the hook."""
-    gs = font.getGlyphSet()
-    letter = SkPath()
-    gs[base].draw(letter.getPen(glyphSet=gs))
-    fx0, fx1, h = serif
-    cut = _rect(fx0 - 2, -2, fx1 + 2, h + 2)
-    keep = _rect(stem[0], -2, stem[1], h + 4)
-    hook_path = SkPath()
-    hook.draw(hook_path.getPen(), font["glyf"])
-    out = op(letter, cut, PathOp.DIFFERENCE)
-    out = op(out, op(keep, letter, PathOp.INTERSECTION), PathOp.UNION)
-    out = op(out, _rect(stem[0], -2, stem[1], 6), PathOp.UNION)
-    out = op(out, hook_path, PathOp.UNION, clockwise=True)
-    tt = TTGlyphPen(None)
-    out.draw(Cu2QuPen(tt, 1.0, reverse_direction=False))
-    return tt.glyph()
+def _stem_bottom(g: Upright, cx: float, stem: float, y: float = 150) -> float:
+    """Walk down the stem from mid-height to where it stops being a plain
+    stem: the top of a foot serif's bracket, or where an exit stroke turns."""
+    while y > 6:
+        r = g.run_at(cx, y - 4)
+        if not r or r[1] - r[0] > stem + 6:
+            return y
+        y -= 4
+    return y
+
+
+def stem_into_hook(font: TTFont, base: str, slant: float, stem: tuple[float, float],
+                   hook_ctrl, hook_w: float, stem_w: float, exit_stroke: bool):
+    """The letter with the foot of its hooked stem (stem: upright x range)
+    replaced by the hook: the pen runs from the stem straight into the hook.
+    Cuts away a foot serif, or (exit_stroke, cursive italics) the stroke that
+    leaves the stem to the right. Returns None when there is nothing to cut
+    (or only a bar, as in L or E, which stays)."""
+    g = Upright(font, base, slant)
+    x0, x1 = stem
+    cx, sw = (x0 + x1) / 2, x1 - x0
+    h = _stem_bottom(g, cx, sw)
+    if exit_stroke:
+        if h <= 10:
+            return None
+        # the exit stroke, up to the tip of its upturn
+        top = 0.4 * (font["OS/2"].sxHeight or 500)
+        cut = op(_rect(x1 - 2, -60, g.xmax + 4, h + 2), _rect(x1 + 6, h, g.xmax + 4, top), PathOp.UNION)
+    else:
+        foot = g.run_at(cx, 6)
+        if not foot:
+            return None
+        left, right = x0 - foot[0], foot[1] - x1
+        if foot[1] - foot[0] < sw + 0.3 * stem_w or max(left, right) > 1.4 * stem_w:
+            return None  # no serif, or a bar
+        cut = _rect(foot[0] - 2, -2, foot[1] + 2, h + 2)
+    # the hook leaves the stem where its foot was cut, at the stem's width there
+    # join a little above the foot, where the stem is still plain and straight
+    jy = h + 0.3 * stem_w
+    j0, j1 = g.run_at(cx, jy) or (x0, x1)
+    j0 = max(j0, j1 - 1.05 * stem_w)  # not the join with a bowl (a, d, u)
+    (_, y0), (_, c), (_, _), (_, end) = hook_ctrl
+    depth = -(6 * c + y0 + end) / 8
+    width = hook_ctrl[2][0] - hook_ctrl[0][0]
+    hook_ctrl = cup((j0 + j1) / 2, jy + 1, width, depth, end)
+    hook_w = j1 - j0
+    cut = op(cut, _rect(j0 - 2, -60, j1 + 2, jy), PathOp.UNION)
+    out = op(g.path, cut, PathOp.DIFFERENCE)
+    # drop scraps the cut leaves behind (slivers of a bracket); real contours
+    # and counters (the bowl of a) are far bigger
+    parts = list(out.contours)
+    big = SkPath()
+    for part in parts:
+        x_0, y_0, x_1, y_1 = part.bounds
+        if (x_1 - x_0) * (y_1 - y_0) > 0.25 * stem_w * stem_w:
+            big.addPath(part)
+    out = big
+    hook_glyph, _, _ = draw_stroke(hook_ctrl, hook_w)
+    hook = SkPath()
+    hook_glyph.draw(hook.getPen(), font["glyf"])
+    out = op(out, hook, PathOp.UNION, clockwise=True)
+    return g.glyph(out)
 
 
 # The stød hook has one shape everywhere: a small U-turn below the letter that
@@ -293,7 +350,7 @@ POINTED = {"v", "w", "V", "W"}
 TAILS = {"j", "y", "eng", "g", "p", "q"}
 
 
-def make_stod_glyphs(font: TTFont, cursive: bool = False) -> list[str]:
+def make_stod_glyphs(font: TTFont, cursive: bool = False, serif_face: bool = False) -> list[str]:
     """cursive: the letters end in an exit stroke rather than a foot (Serif
     Italic), so the hook leaves from that stroke instead of from a stem."""
     hmtx = font["hmtx"]
@@ -310,13 +367,17 @@ def make_stod_glyphs(font: TTFont, cursive: bool = False) -> list[str]:
     end_y = -55
 
     def add(base, ctrl, w, stem=None):
+        upright_ctrl = ctrl
         ctrl = [(x + y * slant, y) for x, y in ctrl]
         glyph, xmin, xmax = draw_stroke(ctrl, w)
         new_w = max(hmtx[base][0], round(xmax + 0.25 * stem_w))
-        serif = foot_serif(font, base, *stem) if stem and not slant else None
-        if serif:
-            # serif faces: the hooked stem loses its foot serif
-            merged = unserifed_with_hook(font, base, glyph, stem, serif)
+        merged = None
+        if stem and serif_face:
+            # the hooked stem loses its foot serif (or, in cursive italics, its
+            # exit stroke) and runs straight into the hook
+            merged = stem_into_hook(font, base, slant, stem, upright_ctrl, w, stem_w,
+                                    exit_stroke=cursive and base[0].islower())
+        if merged:
             add_glyph(font, base + ".stod", merged, new_w)
         else:
             hook_name = f"_hook.{base}"
@@ -346,13 +407,14 @@ def make_stod_glyphs(font: TTFont, cursive: bool = False) -> list[str]:
             w = stem_w * 0.92
             add(base, cup(up(x1 - 0.75 * w, y), 0.4 * stem_w, cup_w * 0.9, depth * 0.95, end_y), w)
             continue
-        runs = [] if cursive else [r for r in inside_runs(font, base, 150)
+        runs = [r for r in inside_runs(font, base, 150)
                 if r[1] - r[0] <= 1.8 * stem_w
-                and is_inside(font, base, (r[0] + r[1]) / 2 - 142 * slant, 8)]
+                and (cursive and base[0].islower()
+                     or is_inside(font, base, (r[0] + r[1]) / 2 - 142 * slant, 8))]
         if runs:
             x0, x1 = runs[-1]
             add(base, cup(up((x0 + x1) / 2, 150), 40, cup_w, depth, end_y), min(x1 - x0, stem_w * 1.1),
-                stem=(x0, x1))
+                stem=(up(x0, 150), up(x1, 150)))
             continue
         # exit strokes, slanted or rounded feet: hang it from the right of the foot
         y = 0.5 * stem_w
@@ -451,7 +513,7 @@ def build(job: tuple[str, str, bool]) -> str:
     sub.subset(font)
     if "GSUB" in font:
         del font["GSUB"]
-    made = make_stod_glyphs(font, cursive=italic and fam == "Serif")
+    made = make_stod_glyphs(font, cursive=italic and fam == "Serif", serif_face=fam == "Serif")
     addOpenTypeFeaturesFromString(font, feature_code(font), tables=["GSUB"])
     rename(font, fam, weight, italic)
     font["post"].formatType = 2.0
