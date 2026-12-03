@@ -12,8 +12,7 @@ from render import Shaper  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 W, H = 1200, 630
-BG, INK, ACCENT, MUTED = "#9b0c23", "#ffffff", "#ffc7cf", "#ffc7cf"
-RED = "#c8102e"
+BG, INK, ACCENT, MUTED = "#14213d", "#fdf6e3", "#f2917f", "#9fb3d1"
 
 
 def main() -> None:
@@ -32,17 +31,10 @@ def main() -> None:
     line(bold, "Hun'en løøbe jæm'.", 80, 360, 112, INK)
     line(reg, "Skriv dansk, som det udtales: hver vokal, hver længde, hvert stød.", 80, 470, 33, INK)
     line(reg, "Write Danish the way it is spoken. A font and a converter.", 80, 520, 33, MUTED)
-    # Dannebrog (37:28, cross 12+4+21 by 12+4+12), top right, captioned in lydskrift
-    fx, fy, fs = 965, 56, 4.4
+    # stød hook motif, bottom right
     parts.append(
-        f'<g transform="translate({fx} {fy}) rotate(-3) scale({fs})">'
-        f'<rect width="37" height="28" fill="{RED}"/><rect x="12" width="4" height="28" fill="#fff"/>'
-        f'<rect y="12" width="37" height="4" fill="#fff"/></g>'
+        f'<rect x="0" y="{H - 14}" width="{W}" height="14" fill="{ACCENT}"/>'
     )
-    line(bold, "Danebro'", 975, 205, 40, INK)
-    # white and red bands at the bottom
-    parts.append(f'<rect x="0" y="{H - 24}" width="{W}" height="12" fill="#fff"/>')
-    parts.append(f'<rect x="0" y="{H - 12}" width="{W}" height="12" fill="{RED}"/>')
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
         f'<rect width="100%" height="100%" fill="{BG}"/>{"".join(parts)}</svg>'
