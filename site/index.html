@@ -30,7 +30,7 @@
 <meta name="twitter:title" content="Dansk Lydskrift: skriv dansk, som det udtales">
 <meta name="twitter:description" content="En skrifttype og en omskriver, der staver hver vokal, hver længde og hvert stød. Write Danish the way it is spoken.">
 <meta name="twitter:image" content="https://ulfendk.github.io/dansk-lydskrift/og-image.png">
-<meta name="theme-color" content="#14213d">
+<meta name="theme-color" content="#9b0c23">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/LydskriftSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -46,12 +46,24 @@
         <button type="button" data-lang="en">English</button>
       </div>
     </div>
-    <p class="std">Hunden løber hjem.</p>
-    <h1 class="lyd">Hun'en løøbe jæm'.</h1>
-    <p class="lead" lang="da">En opfundet stavemåde for dansk, der skriver hver vokalkvalitet, hver vokallængde og hvert stød.
-      Med en skrifttype, du kan skrive med på et helt almindeligt tastatur, og en omskriver fra almindelig retskrivning.</p>
-    <p class="lead" lang="en">An invented spelling for Danish that records every vowel quality, every vowel length and every stød.
-      It comes with a font you can type on an ordinary keyboard, and a converter from standard spelling.</p>
+    <div class="hero-grid">
+      <div>
+        <p class="std">Hunden løber hjem.</p>
+        <h1 class="lyd">Hun'en løøbe jæm'.</h1>
+        <p class="lead" lang="da">En opfundet stavemåde for dansk, der skriver hver vokalkvalitet, hver vokallængde og hvert stød.
+          Med en skrifttype, du kan skrive med på et helt almindeligt tastatur, og en omskriver fra almindelig retskrivning.</p>
+        <p class="lead" lang="en">An invented spelling for Danish that records every vowel quality, every vowel length and every stød.
+          It comes with a font you can type on an ordinary keyboard, and a converter from standard spelling.</p>
+      </div>
+      <figure class="flag">
+        <svg viewBox="0 0 37 28" role="img" aria-label="Dannebrog">
+          <rect width="37" height="28" fill="#c8102e"/>
+          <rect x="12" width="4" height="28" fill="#fff"/>
+          <rect y="12" width="37" height="4" fill="#fff"/>
+        </svg>
+        <figcaption class="lyd">Danebro'</figcaption>
+      </figure>
+    </div>
     <nav class="cta">
       <a class="button primary" href="#try"><span lang="da">Prøv omskriveren</span><span lang="en">Try the converter</span></a>
       <a class="button" href="#font"><span lang="da">Hent skrifttypen</span><span lang="en">Get the font</span></a>

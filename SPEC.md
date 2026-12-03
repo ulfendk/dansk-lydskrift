@@ -28,6 +28,15 @@ Lydskrift is stored as plain text that anyone can type. The **Lydskrift Sans** f
 - The real letters â ö ð ŋ, and the precomposed ņ ļ ŗ ţ ḑ, are accepted too.
 - Long vowels are written twice: `fløød^e`. Long vowels with stød are written once, hooked: `hu's`.
 
+### How the hook is drawn
+
+The hook leaves the letter where the pen would leave it:
+
+- **Stems** (l m n d, and ŋ's left stem): the stem carries on below the baseline, turns and flicks up to the right, thinning like a pen stroke.
+  j, whose stem already runs into its descender, gets a small curl branching off to the right.
+- **Bowls** (e o ø ö æ ð) and **a i u å â**: an ogonek, placed where Noto Sans places its own in ę ǫ ą.
+- **Points** (v, and y where its arms meet): a short curl that rises again. It never reads as a descender, so v with stød stays distinct from y.
+
 ## Vowels
 
 | Letter | Type | Sound | Example |
