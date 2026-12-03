@@ -1,0 +1,6 @@
+font/source/
+lexicon/cache/
+__pycache__/
+node_modules/
+*.pyc
+_site/
