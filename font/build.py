@@ -3,7 +3,7 @@ and italic) from Noto Sans and Noto Serif.
 
 Run from the repository root:
 
-    uv run --with fonttools,brotli python font/build.py
+    uv run --with fonttools,brotli,skia-pathops python font/build.py
 
 What it does, for each of the 36 styles:
   1. downloads Noto Sans and Noto Serif (OFL) into font/source/ if needed,
@@ -30,11 +30,13 @@ from pathlib import Path
 
 from fontTools import subset
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
+from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.pointInsidePen import PointInsidePen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import OVERLAP_COMPOUND, GlyphComponent, Glyph
+from pathops import Path as SkPath, PathOp, op
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "font" / "source"
@@ -232,6 +234,53 @@ def composite(parts: list[tuple[str, int, int]]) -> Glyph:
     return g
 
 
+def _rect(x0, y0, x1, y1) -> SkPath:
+    p = SkPath()
+    pen = p.getPen()
+    pen.moveTo((x0, y0)); pen.lineTo((x0, y1)); pen.lineTo((x1, y1)); pen.lineTo((x1, y0)); pen.closePath()
+    return p
+
+
+def foot_serif(font: TTFont, name: str, x0: float, x1: float):
+    """If the stem x0..x1 stands on a foot serif, return the serif's box
+    (fx0, fx1, height), else None."""
+    cx = (x0 + x1) / 2
+    run = next((r for r in inside_runs(font, name, 6) if r[0] <= cx <= r[1]), None)
+    if not run or (run[1] - run[0]) < 1.3 * (x1 - x0):
+        return None
+    # climb until the ink around the stem is no wider than the stem itself:
+    # that is where the serif's bracket ends
+    stem = x1 - x0
+    h = 6
+    while h < 250:
+        r = next((r for r in inside_runs(font, name, h) if r[0] <= cx <= r[1]), None)
+        if not r or r[1] - r[0] <= stem + 6:
+            break
+        h += 4
+    return run[0], run[1], h
+
+
+def unserifed_with_hook(font: TTFont, base: str, hook: Glyph, stem: tuple[float, float], serif) -> Glyph:
+    """The base letter with the foot serif under its hooked stem cut away and
+    the hook joined on, as one outline: the pen goes from the stem straight
+    into the hook."""
+    gs = font.getGlyphSet()
+    letter = SkPath()
+    gs[base].draw(letter.getPen(glyphSet=gs))
+    fx0, fx1, h = serif
+    cut = _rect(fx0 - 2, -2, fx1 + 2, h + 2)
+    keep = _rect(stem[0], -2, stem[1], h + 4)
+    hook_path = SkPath()
+    hook.draw(hook_path.getPen(), font["glyf"])
+    out = op(letter, cut, PathOp.DIFFERENCE)
+    out = op(out, op(keep, letter, PathOp.INTERSECTION), PathOp.UNION)
+    out = op(out, _rect(stem[0], -2, stem[1], 6), PathOp.UNION)
+    out = op(out, hook_path, PathOp.UNION, clockwise=True)
+    tt = TTGlyphPen(None)
+    out.draw(Cu2QuPen(tt, 1.0, reverse_direction=False))
+    return tt.glyph()
+
+
 # The stød hook has one shape everywhere: a small U-turn below the letter that
 # ends pointing back up. No Latin letter has it, so it never reads as part of
 # another letter. It leaves the letter where the pen does:
@@ -260,14 +309,20 @@ def make_stod_glyphs(font: TTFont, cursive: bool = False) -> list[str]:
     depth = 150 + 0.17 * stem_w
     end_y = -55
 
-    def add(base, ctrl, w):
+    def add(base, ctrl, w, stem=None):
         ctrl = [(x + y * slant, y) for x, y in ctrl]
         glyph, xmin, xmax = draw_stroke(ctrl, w)
-        hook_name = f"_hook.{base}"
-        add_glyph(font, hook_name, glyph, 0)
         new_w = max(hmtx[base][0], round(xmax + 0.25 * stem_w))
-        add_glyph(font, base + ".stod", composite([(base, 0, 0), (hook_name, 0, 0)]),
-                  new_w, min(hmtx[base][1], round(xmin)))
+        serif = foot_serif(font, base, *stem) if stem and not slant else None
+        if serif:
+            # serif faces: the hooked stem loses its foot serif
+            merged = unserifed_with_hook(font, base, glyph, stem, serif)
+            add_glyph(font, base + ".stod", merged, new_w)
+        else:
+            hook_name = f"_hook.{base}"
+            add_glyph(font, hook_name, glyph, 0)
+            add_glyph(font, base + ".stod", composite([(base, 0, 0), (hook_name, 0, 0)]),
+                      new_w, min(hmtx[base][1], round(xmin)))
         made.append(base + ".stod")
 
     for base in vowels + consonants:
@@ -296,7 +351,8 @@ def make_stod_glyphs(font: TTFont, cursive: bool = False) -> list[str]:
                 and is_inside(font, base, (r[0] + r[1]) / 2 - 142 * slant, 8)]
         if runs:
             x0, x1 = runs[-1]
-            add(base, cup(up((x0 + x1) / 2, 150), 40, cup_w, depth, end_y), min(x1 - x0, stem_w * 1.1))
+            add(base, cup(up((x0 + x1) / 2, 150), 40, cup_w, depth, end_y), min(x1 - x0, stem_w * 1.1),
+                stem=(x0, x1))
             continue
         # exit strokes, slanted or rounded feet: hang it from the right of the foot
         y = 0.5 * stem_w

@@ -6,7 +6,7 @@
 #   make site     assemble the deployable site into _site/
 #   make serve    assemble and serve on http://localhost:8000
 
-UV := uv run -q --with fonttools,brotli,uharfbuzz python
+UV := uv run -q --with fonttools,brotli,uharfbuzz,skia-pathops python
 
 .PHONY: all font lexicon banner test site serve
 all: font lexicon banner test site

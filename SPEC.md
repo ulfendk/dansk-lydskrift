@@ -34,7 +34,7 @@ The hook has one shape everywhere: a small U-turn below the letter that ends poi
 No Latin letter has that shape, so it reads as the stød mark and never as part of another letter.
 It leaves the letter where the pen does:
 
-- **Letters standing on the line** (n m l d a i u å â; v at its point): the last stroke carries on down, turns and rises again.
+- **Letters standing on the line** (n m l d a i u å â; v at its point): the last stroke carries on down, turns and rises again. In Serif, that stroke loses its foot serif: the pen goes straight from the stem into the hook.
 - **Bowls** (o e ø ö æ ð): the turn hangs from the lower right of the bowl.
 - **Descenders** (j y ŋ): as in handwriting, the tail loops back up and crosses its own stroke just below the line.
 
