@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 22
       - name: Test converter
-        run: node --test converter/test/
+        run: node --test converter/test/*.test.js
       - name: Assemble site
         run: make site
       - uses: actions/configure-pages@v5

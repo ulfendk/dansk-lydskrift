@@ -22,7 +22,7 @@ banner:
 
 test:
 	$(UV) font/test_shaping.py
-	node --test converter/test/
+	node --test converter/test/*.test.js
 
 site:
 	rm -rf _site
