@@ -8,39 +8,71 @@ const status = $("status");
 const showTyped = $("show-typed");
 const showSource = $("show-source");
 
+const T = {
+  da: {
+    loading: "indlæser ordbogen…",
+    failed: "kunne ikke indlæse ordbogen",
+    copied: "Kopieret",
+    counts: (w, c, r) => `${w} ord · ${c} sammensatte · ${r} gættet`,
+    unicodeTitle: "Almindelig Unicode med kombinerende kroge, til steder uden skrifttypen",
+  },
+  en: {
+    loading: "loading the dictionary…",
+    failed: "could not load the dictionary",
+    copied: "Copied",
+    counts: (w, c, r) => `${w} words · ${c} compound · ${r} guessed`,
+    unicodeTitle: "Plain Unicode with combining hooks, for places without the font",
+  },
+};
+const lang = () => (document.documentElement.lang === "da" ? "da" : "en");
+const t = (key) => T[lang()][key];
+
+function setLang(l) {
+  document.documentElement.lang = l;
+  try { localStorage.setItem("lydskrift-lang", l); } catch {}
+  $("copy-unicode").title = t("unicodeTitle");
+  render();
+}
+for (const b of document.querySelectorAll(".lang-switch button")) {
+  b.addEventListener("click", () => setLang(b.dataset.lang));
+}
+$("copy-unicode").title = t("unicodeTitle");
+
 let lexicon = null;
+let loadState = "loading";
 let last = { text: "" };
 
 function render() {
-  if (!lexicon) return;
+  if (!lexicon) {
+    status.textContent = t(loadState);
+    return;
+  }
   last = convert(input.value, lexicon);
   const frag = document.createDocumentFragment();
   const counts = { lexicon: 0, compound: 0, rules: 0 };
-  for (const t of last.tokens) {
-    if (t.source) {
+  for (const tok of last.tokens) {
+    if (tok.source) {
       const span = document.createElement("span");
-      span.className = `src-${t.source}`;
-      span.textContent = t.output;
-      span.title = t.input;
+      span.className = `src-${tok.source}`;
+      span.textContent = tok.output;
+      span.title = tok.input;
       frag.append(span);
-      counts[t.source]++;
+      counts[tok.source]++;
     } else {
-      frag.append(t.output);
+      frag.append(tok.output);
     }
   }
   output.replaceChildren(frag);
   typed.textContent = last.text;
   const words = counts.lexicon + counts.compound + counts.rules;
-  status.textContent = words
-    ? `${words} words · ${counts.compound} compound · ${counts.rules} guessed`
-    : "";
+  status.textContent = words ? T[lang()].counts(words, counts.compound, counts.rules) : "";
 }
 
 async function copy(text, button) {
   await navigator.clipboard.writeText(text);
-  const label = button.textContent;
-  button.textContent = "Copied";
-  setTimeout(() => (button.textContent = label), 1200);
+  button.classList.add("copied");
+  button.dataset.copied = t("copied");
+  setTimeout(() => button.classList.remove("copied"), 1200);
 }
 
 showTyped.addEventListener("change", () => (typed.hidden = !showTyped.checked));
@@ -55,13 +87,14 @@ input.addEventListener("input", () => {
   pending = requestAnimationFrame(render);
 });
 
+render();
 try {
   const res = await fetch("data/lexicon.tsv");
   if (!res.ok) throw new Error(res.statusText);
   lexicon = parseLexicon(await res.text());
-  status.textContent = "";
   render();
 } catch (err) {
-  status.textContent = "could not load the dictionary";
+  loadState = "failed";
+  render();
   console.error(err);
 }

@@ -3,20 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dansk Lydskrift: write Danish the way it is spoken</title>
-<meta name="description" content="A phonemic spelling for Danish that records every vowel, every length and every stød, with a ligature font you can type on any keyboard and a converter from standard spelling.">
+<script>
+  // Pick the language before first paint: a saved choice, else Danish for browsers that prefer it.
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem("lydskrift-lang"); } catch (e) {}
+    var prefs = navigator.languages || [navigator.language || ""];
+    var wantsDanish = prefs.some(function (l) { return /^da\b/i.test(l); });
+    document.documentElement.lang = saved || (wantsDanish ? "da" : "en");
+  })();
+</script>
+<title>Dansk Lydskrift: skriv dansk, som det udtales · write Danish the way it is spoken</title>
+<meta name="description" content="En lydret stavemåde for dansk med hver vokal, hver længde og hvert stød, en ligaturskrifttype og en omskriver fra almindelig retskrivning. A phonemic spelling for Danish with a ligature font and a converter.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Dansk Lydskrift">
-<meta property="og:title" content="Dansk Lydskrift: write Danish the way it is spoken">
-<meta property="og:description" content="Hunden løber hjem → Hun̨en løøbe jæm̨. A ligature font and a converter that spell every vowel, every length and every stød.">
+<meta property="og:locale" content="da_DK">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:title" content="Dansk Lydskrift: skriv dansk, som det udtales">
+<meta property="og:description" content="Hunden løber hjem → Hun̨en løøbe jæm̨. En skrifttype og en omskriver, der staver hver vokal, hver længde og hvert stød. Write Danish the way it is spoken.">
 <meta property="og:url" content="https://ulfendk.github.io/dansk-lydskrift/">
 <meta property="og:image" content="https://ulfendk.github.io/dansk-lydskrift/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Dansk Lydskrift: 'Hunden løber hjem' written as 'Hun̨en løøbe jæm̨' in the Lydskrift Sans font">
+<meta property="og:image:alt" content="'Hunden løber hjem' skrevet som 'Hun̨en løøbe jæm̨' med skrifttypen Lydskrift Sans">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Dansk Lydskrift: write Danish the way it is spoken">
-<meta name="twitter:description" content="A ligature font and a converter that spell every vowel, every length and every stød.">
+<meta name="twitter:title" content="Dansk Lydskrift: skriv dansk, som det udtales">
+<meta name="twitter:description" content="En skrifttype og en omskriver, der staver hver vokal, hver længde og hvert stød. Write Danish the way it is spoken.">
 <meta name="twitter:image" content="https://ulfendk.github.io/dansk-lydskrift/og-image.png">
 <meta name="theme-color" content="#14213d">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -27,15 +39,23 @@
 
 <header class="hero">
   <div class="wrap">
-    <p class="kicker">Dansk Lydskrift</p>
+    <div class="topbar">
+      <p class="kicker">Dansk Lydskrift</p>
+      <div class="lang-switch" role="group" aria-label="Sprog / Language">
+        <button type="button" data-lang="da">Dansk</button>
+        <button type="button" data-lang="en">English</button>
+      </div>
+    </div>
     <p class="std">Hunden løber hjem.</p>
     <h1 class="lyd">Hun'en løøbe jæm'.</h1>
-    <p class="lead">An invented spelling for Danish that records every vowel quality, every vowel length and every stød.
+    <p class="lead" lang="da">En opfundet stavemåde for dansk, der skriver hver vokalkvalitet, hver vokallængde og hvert stød.
+      Med en skrifttype, du kan skrive med på et helt almindeligt tastatur, og en omskriver fra almindelig retskrivning.</p>
+    <p class="lead" lang="en">An invented spelling for Danish that records every vowel quality, every vowel length and every stød.
       It comes with a font you can type on an ordinary keyboard, and a converter from standard spelling.</p>
     <nav class="cta">
-      <a class="button primary" href="#try">Try the converter</a>
-      <a class="button" href="#font">Get the font</a>
-      <a class="button ghost" href="https://github.com/ulfendk/dansk-lydskrift">Source on GitHub</a>
+      <a class="button primary" href="#try"><span lang="da">Prøv omskriveren</span><span lang="en">Try the converter</span></a>
+      <a class="button" href="#font"><span lang="da">Hent skrifttypen</span><span lang="en">Get the font</span></a>
+      <a class="button ghost" href="https://github.com/ulfendk/dansk-lydskrift"><span lang="da">Kildekode på GitHub</span><span lang="en">Source on GitHub</span></a>
     </nav>
   </div>
 </header>
@@ -43,102 +63,139 @@
 <main>
 
 <section id="try" class="wrap">
-  <h2>Try it</h2>
-  <p>Write or paste Danish in standard spelling. It is converted as you type.</p>
+  <h2><span lang="da">Prøv det</span><span lang="en">Try it</span></h2>
+  <p lang="da">Skriv eller indsæt dansk med almindelig retskrivning. Det bliver omskrevet, mens du skriver.</p>
+  <p lang="en">Write or paste Danish in standard spelling. It is converted as you type.</p>
   <div class="converter">
     <label class="panel">
-      <span class="panel-label">Standard Danish</span>
+      <span class="panel-label"><span lang="da">Almindelig dansk</span><span lang="en">Standard Danish</span></span>
       <textarea id="input" rows="6" spellcheck="false">Rødgrød med fløde. Hunden løber hjem, og jeg kan ikke lide at spise kage i dag.</textarea>
     </label>
     <div class="panel">
-      <span class="panel-label">Lydskrift <span id="status" class="status">loading the dictionary…</span></span>
+      <span class="panel-label">Lydskrift <span id="status" class="status"></span></span>
       <div id="output" class="lyd output" aria-live="polite"></div>
       <div id="typed" class="typed" hidden></div>
     </div>
   </div>
   <div class="tools">
-    <label><input type="checkbox" id="show-typed"> Show what you would type</label>
-    <label><input type="checkbox" id="show-source" checked> Mark guessed words</label>
+    <label><input type="checkbox" id="show-typed"> <span lang="da">Vis det, du skal taste</span><span lang="en">Show what you would type</span></label>
+    <label><input type="checkbox" id="show-source" checked> <span lang="da">Markér gættede ord</span><span lang="en">Mark guessed words</span></label>
     <span class="spacer"></span>
-    <button id="copy-typed" class="button small">Copy for the font</button>
-    <button id="copy-unicode" class="button small ghost" title="Plain Unicode with combining hooks, for places without the font">Copy as Unicode</button>
+    <button id="copy-typed" class="button small"><span lang="da">Kopiér til skrifttypen</span><span lang="en">Copy for the font</span></button>
+    <button id="copy-unicode" class="button small ghost"><span lang="da">Kopiér som Unicode</span><span lang="en">Copy as Unicode</span></button>
   </div>
-  <p class="legend">Words with a <span class="src-compound">dotted underline</span> were built from known parts.
+  <p class="legend" lang="da">Ord med <span class="src-compound">prikket understregning</span> er sat sammen af kendte dele.
+    Ord med <span class="src-rules">bølget understregning</span> er gættet ud fra stavereglerne, uden stød.</p>
+  <p class="legend" lang="en">Words with a <span class="src-compound">dotted underline</span> were built from known parts.
     Words with a <span class="src-rules">wavy underline</span> are guessed from spelling rules, without stød.</p>
 </section>
 
 <section id="type" class="wrap">
-  <h2>Type it yourself</h2>
-  <p>The font does the work. Type a letter followed by <kbd>'</kbd> to add a stød hook, or by <kbd>^</kbd> for its variant letter.</p>
-  <textarea class="lyd scratch" rows="2" spellcheck="false">Jeg ta^ke for mad^'.  Hu's, bi'l, la^n^', sø^n, mæd^.</textarea>
+  <h2><span lang="da">Skriv selv</span><span lang="en">Type it yourself</span></h2>
+  <p lang="da">Skrifttypen klarer arbejdet. Skriv et bogstav efterfulgt af <kbd>'</kbd> for at sætte en stødkrog på, eller af <kbd>^</kbd> for bogstavets variant.</p>
+  <p lang="en">The font does the work. Type a letter followed by <kbd>'</kbd> to add a stød hook, or by <kbd>^</kbd> for its variant letter.</p>
+  <textarea class="lyd scratch" rows="2" spellcheck="false">Ja^j ta^ke for mad^'.  Hu's, bi'l, la^n^', sø^n, mæd^.</textarea>
   <table class="input-table">
-    <thead><tr><th>You type</th><th>You see</th><th>Meaning</th></tr></thead>
+    <thead><tr>
+      <th><span lang="da">Du taster</span><span lang="en">You type</span></th>
+      <th><span lang="da">Du ser</span><span lang="en">You see</span></th>
+      <th><span lang="da">Betydning</span><span lang="en">Meaning</span></th>
+    </tr></thead>
     <tbody>
-      <tr><td><code>a' e' i' o' u' y' æ' ø' å'</code></td><td class="lyd">a' e' i' o' u' y' æ' ø' å'</td><td>long vowel with stød</td></tr>
-      <tr><td><code>l' m' n' n^' d^' v' j' r'</code></td><td class="lyd">l' m' n' n^' d^' v' j' r'</td><td>stød on a consonant after a short vowel</td></tr>
-      <tr><td><code>a^ ø^ d^ n^</code></td><td class="lyd">a^ ø^ d^ n^</td><td>â (back a), ö (open ø), ð (soft d), ŋ (ng)</td></tr>
-      <tr><td><code>A^ Ø^' D^ N^</code></td><td class="lyd">A^ Ø^' D^ N^</td><td>capitals work the same way</td></tr>
-      <tr><td><code>'' ^^</code></td><td class="lyd">'' ^^</td><td>a literal apostrophe or caret</td></tr>
+      <tr><td><code>a' e' i' o' u' y' æ' ø' å'</code></td><td class="lyd">a' e' i' o' u' y' æ' ø' å'</td>
+        <td><span lang="da">lang vokal med stød</span><span lang="en">long vowel with stød</span></td></tr>
+      <tr><td><code>l' m' n' n^' d^' v' j' r'</code></td><td class="lyd">l' m' n' n^' d^' v' j' r'</td>
+        <td><span lang="da">stød på en konsonant efter en kort vokal</span><span lang="en">stød on a consonant after a short vowel</span></td></tr>
+      <tr><td><code>a^ ø^ d^ n^</code></td><td class="lyd">a^ ø^ d^ n^</td>
+        <td><span lang="da">â (bagtunge-a), ö (åbent ø), ð (blødt d), ŋ (ng)</span><span lang="en">â (back a), ö (open ø), ð (soft d), ŋ (ng)</span></td></tr>
+      <tr><td><code>A^ Ø^' D^ N^</code></td><td class="lyd">A^ Ø^' D^ N^</td>
+        <td><span lang="da">store bogstaver virker på samme måde</span><span lang="en">capitals work the same way</span></td></tr>
+      <tr><td><code>'' ^^</code></td><td class="lyd">'' ^^</td>
+        <td><span lang="da">en almindelig apostrof eller cirkumfleks</span><span lang="en">a literal apostrophe or caret</span></td></tr>
     </tbody>
   </table>
-  <p class="note">You can also type the real letters â ö ð ŋ directly. Typographic apostrophes (’) from autocorrect work too.
+  <p class="note" lang="da">Du kan også skrive de rigtige bogstaver â ö ð ŋ direkte. Typografiske apostroffer (’) fra autokorrektur virker også.
+    På et dansk tastatur er <kbd>^</kbd> en død tast: tryk på den og derefter bogstavet, eller tryk to gange.</p>
+  <p class="note" lang="en">You can also type the real letters â ö ð ŋ directly. Typographic apostrophes (’) from autocorrect work too.
     On a Danish keyboard <kbd>^</kbd> is a dead key: press it, then the letter, or press it twice.</p>
 </section>
 
 <section id="system" class="wrap">
-  <h2>The system</h2>
-  <ol class="principles">
+  <h2><span lang="da">Systemet</span><span lang="en">The system</span></h2>
+  <ol class="principles" lang="da">
+    <li><strong>Ét bogstav pr. lyd.</strong> Der er ingen stumme bogstaver: <span class="pair">hvad → <span class="lyd">vad^</span></span>, <span class="pair">hjul → <span class="lyd">ju'l</span></span>, <span class="pair">mand → <span class="lyd">man'</span></span>.</li>
+    <li><strong>Jo mere almindelig en lyd er, jo enklere er dens bogstav.</strong> Den tryksvage schwa, den hyppigste vokal i dansk, er et helt almindeligt <span class="lyd">e</span>.</li>
+    <li><strong>Ændringer er en del af bogstavets form.</strong> De tegnes i samme pennestrøg, aldrig som et løst tegn.</li>
+    <li><strong>Alle bogstaver kan genkendes</strong> af enhver, der kan læse det latinske alfabet.</li>
+  </ol>
+  <ol class="principles" lang="en">
     <li><strong>One letter per sound.</strong> There are no silent letters: <span class="pair">hvad → <span class="lyd">vad^</span></span>, <span class="pair">hjul → <span class="lyd">ju'l</span></span>, <span class="pair">mand → <span class="lyd">man'</span></span>.</li>
     <li><strong>The more common a sound, the simpler its letter.</strong> The unstressed schwa, the most frequent vowel in Danish, is a plain <span class="lyd">e</span>.</li>
     <li><strong>Changes are part of the letter's shape.</strong> They are drawn in the same pen stroke, never as a separate mark.</li>
     <li><strong>Every letter stays recognisable</strong> to a reader of the Latin alphabet.</li>
   </ol>
 
-  <h3>Vowels</h3>
+  <h3><span lang="da">Vokaler</span><span lang="en">Vowels</span></h3>
   <table class="letters">
-    <thead><tr><th>Letter</th><th>Type</th><th>Sound</th><th>Example</th></tr></thead>
+    <thead><tr>
+      <th><span lang="da">Bogstav</span><span lang="en">Letter</span></th>
+      <th><span lang="da">Tast</span><span lang="en">Type</span></th>
+      <th><span lang="da">Lyd</span><span lang="en">Sound</span></th>
+      <th><span lang="da">Eksempel</span><span lang="en">Example</span></th>
+    </tr></thead>
     <tbody>
-      <tr><td class="lyd big">i</td><td><code>i</code></td><td>close i</td><td>lige → <span class="lyd">liie</span>, is → <span class="lyd">i's</span></td></tr>
-      <tr><td class="lyd big">e</td><td><code>e</code></td><td>close e; also the unstressed schwa</td><td>se → <span class="lyd">se'</span>, fisk → <span class="lyd">fesk</span>, kage → <span class="lyd">kaae</span></td></tr>
-      <tr><td class="lyd big">æ</td><td><code>æ</code></td><td>open e</td><td>mæt → <span class="lyd">mæt</span>, hjem → <span class="lyd">jæm'</span></td></tr>
-      <tr><td class="lyd big">a</td><td><code>a</code></td><td>front a</td><td>kat → <span class="lyd">kat</span>, gade → <span class="lyd">gaad^e</span></td></tr>
-      <tr><td class="lyd big">a^</td><td><code>a^</code></td><td>back a</td><td>tak → <span class="lyd">ta^k</span>, lang → <span class="lyd">la^n^'</span></td></tr>
-      <tr><td class="lyd big">å</td><td><code>å</code></td><td>å and short o</td><td>måne → <span class="lyd">mååne</span>, godt → <span class="lyd">gåt</span></td></tr>
-      <tr><td class="lyd big">o</td><td><code>o</code></td><td>close o</td><td>ko → <span class="lyd">ko'</span>, solen → <span class="lyd">so'len</span></td></tr>
+      <tr><td class="lyd big">i</td><td><code>i</code></td><td><span lang="da">lukket i</span><span lang="en">close i</span></td><td>lige → <span class="lyd">liie</span>, is → <span class="lyd">i's</span></td></tr>
+      <tr><td class="lyd big">e</td><td><code>e</code></td><td><span lang="da">lukket e; også den tryksvage schwa</span><span lang="en">close e; also the unstressed schwa</span></td><td>se → <span class="lyd">se'</span>, fisk → <span class="lyd">fesk</span>, kage → <span class="lyd">kaae</span></td></tr>
+      <tr><td class="lyd big">æ</td><td><code>æ</code></td><td><span lang="da">åbent e</span><span lang="en">open e</span></td><td>mæt → <span class="lyd">mæt</span>, hjem → <span class="lyd">jæm'</span></td></tr>
+      <tr><td class="lyd big">a</td><td><code>a</code></td><td><span lang="da">fortunge-a</span><span lang="en">front a</span></td><td>kat → <span class="lyd">kat</span>, gade → <span class="lyd">gaad^e</span></td></tr>
+      <tr><td class="lyd big">a^</td><td><code>a^</code></td><td><span lang="da">bagtunge-a</span><span lang="en">back a</span></td><td>tak → <span class="lyd">ta^k</span>, lang → <span class="lyd">la^n^'</span></td></tr>
+      <tr><td class="lyd big">å</td><td><code>å</code></td><td><span lang="da">å og kort o</span><span lang="en">å and short o</span></td><td>måne → <span class="lyd">mååne</span>, godt → <span class="lyd">gåt</span></td></tr>
+      <tr><td class="lyd big">o</td><td><code>o</code></td><td><span lang="da">lukket o</span><span lang="en">close o</span></td><td>ko → <span class="lyd">ko'</span>, solen → <span class="lyd">so'len</span></td></tr>
       <tr><td class="lyd big">u</td><td><code>u</code></td><td>u</td><td>hus → <span class="lyd">hu's</span>, ugle → <span class="lyd">uule</span></td></tr>
       <tr><td class="lyd big">y</td><td><code>y</code></td><td>y</td><td>syv → <span class="lyd">syv'</span>, ny → <span class="lyd">ny'</span></td></tr>
-      <tr><td class="lyd big">ø</td><td><code>ø</code></td><td>close ø</td><td>søde → <span class="lyd">søød^e</span>, rød → <span class="lyd">rød^'</span></td></tr>
-      <tr><td class="lyd big">ø^</td><td><code>ø^</code></td><td>open ø</td><td>søn → <span class="lyd">sø^n</span>, høne → <span class="lyd">hø^ø^ne</span></td></tr>
+      <tr><td class="lyd big">ø</td><td><code>ø</code></td><td><span lang="da">lukket ø</span><span lang="en">close ø</span></td><td>søde → <span class="lyd">søød^e</span>, rød → <span class="lyd">rød^'</span></td></tr>
+      <tr><td class="lyd big">ø^</td><td><code>ø^</code></td><td><span lang="da">åbent ø</span><span lang="en">open ø</span></td><td>søn → <span class="lyd">sø^n</span>, høne → <span class="lyd">hø^ø^ne</span></td></tr>
     </tbody>
   </table>
 
-  <h3>Length</h3>
-  <p>A long vowel is written twice: <span class="pair">fløde → <span class="lyd">fløød^e</span></span>, <span class="pair">spise → <span class="lyd">sbiise</span></span>.
+  <h3><span lang="da">Længde</span><span lang="en">Length</span></h3>
+  <p lang="da">En lang vokal skrives to gange: <span class="pair">fløde → <span class="lyd">fløød^e</span></span>, <span class="pair">spise → <span class="lyd">sbiise</span></span>.
+    Korte vokaler skrives én gang, fordi de er de mest almindelige.</p>
+  <p lang="en">A long vowel is written twice: <span class="pair">fløde → <span class="lyd">fløød^e</span></span>, <span class="pair">spise → <span class="lyd">sbiise</span></span>.
     Short vowels are written once, because they are more common.</p>
 
-  <h3>Stød: the hooked letter</h3>
-  <p>Stød is a small hook below the letter that carries it. You draw it by carrying the pen on past the foot of the letter, in the same stroke.
+  <h3><span lang="da">Stød: det krogede bogstav</span><span lang="en">Stød: the hooked letter</span></h3>
+  <p lang="da">Stød er en lille krog under det bogstav, der bærer det. Man tegner den ved at føre pennen videre forbi bogstavets fod i samme strøg.
+    På vokaler er krogen en ogonek-agtig hale. På konsonanter med en stamme er det en hale, der krummer ned fra stammen.</p>
+  <p lang="en">Stød is a small hook below the letter that carries it. You draw it by carrying the pen on past the foot of the letter, in the same stroke.
     On vowels the hook is an ogonek-style tail. On consonants with a stem it is a tail curling down from the stem.</p>
   <p class="specimen lyd">a' e' i' o' u' y' æ' ø' å' a^' ø^' &nbsp; l' m' n' n^' d^' v' j'</p>
-  <p><strong>Rule:</strong> a long vowel with stød is written once, hooked, and never doubled. That saves a letter on a very common pattern:
+  <p lang="da"><strong>Regel:</strong> en lang vokal med stød skrives én gang, med krog, og fordobles aldrig. Det sparer et bogstav i et meget almindeligt mønster:
+    <span class="pair">hus → <span class="lyd">hu's</span></span>, <span class="pair">bil → <span class="lyd">bi'l</span></span>, <span class="pair">hund → <span class="lyd">hun'</span></span>.</p>
+  <p lang="en"><strong>Rule:</strong> a long vowel with stød is written once, hooked, and never doubled. That saves a letter on a very common pattern:
     <span class="pair">hus → <span class="lyd">hu's</span></span>, <span class="pair">bil → <span class="lyd">bi'l</span></span>, <span class="pair">hund → <span class="lyd">hun'</span></span>.</p>
 
-  <h3>Consonants</h3>
+  <h3><span lang="da">Konsonanter</span><span lang="en">Consonants</span></h3>
   <table class="letters">
-    <thead><tr><th>Letter</th><th>Type</th><th>Sound</th><th>Example</th></tr></thead>
+    <thead><tr>
+      <th><span lang="da">Bogstav</span><span lang="en">Letter</span></th>
+      <th><span lang="da">Tast</span><span lang="en">Type</span></th>
+      <th><span lang="da">Lyd</span><span lang="en">Sound</span></th>
+      <th><span lang="da">Eksempel</span><span lang="en">Example</span></th>
+    </tr></thead>
     <tbody>
-      <tr><td class="lyd big">d^</td><td><code>d^</code></td><td>soft d</td><td>mad → <span class="lyd">mad^</span>, gade → <span class="lyd">gaad^e</span></td></tr>
+      <tr><td class="lyd big">d^</td><td><code>d^</code></td><td><span lang="da">blødt d</span><span lang="en">soft d</span></td><td>mad → <span class="lyd">mad^</span>, gade → <span class="lyd">gaad^e</span></td></tr>
       <tr><td class="lyd big">n^</td><td><code>n^</code></td><td>ng</td><td>ringe → <span class="lyd">ren^e</span>, synge → <span class="lyd">søn^e</span></td></tr>
-      <tr><td class="lyd big">j</td><td><code>j</code></td><td>j, soft g and the j-glide</td><td>vej → <span class="lyd">va^j'</span>, jeg → <span class="lyd">ja^j</span></td></tr>
-      <tr><td class="lyd big">v</td><td><code>v</code></td><td>v and the v-glide after back vowels</td><td>sove → <span class="lyd">såve</span>, og → <span class="lyd">åv</span></td></tr>
-      <tr><td class="lyd big">r</td><td><code>r</code></td><td>r, only where a consonant r is heard</td><td>rød → <span class="lyd">rød^'</span></td></tr>
-      <tr><td class="lyd big">—</td><td></td><td>r after a vowel is written as the vowel you hear</td><td>mor → <span class="lyd">moo</span>, her → <span class="lyd">hæ'</span>, lærer → <span class="lyd">lææe</span></td></tr>
-      <tr><td class="lyd big">b d g</td><td><code>b d g</code></td><td>unaspirated stops at the start of a syllable</td><td>spise → <span class="lyd">sbiise</span>, ikke → <span class="lyd">ege</span></td></tr>
-      <tr><td class="lyd big">p t k</td><td><code>p t k</code></td><td>aspirated stops, and any stop at the end of a syllable</td><td>tak → <span class="lyd">ta^k</span>, godt → <span class="lyd">gåt</span></td></tr>
+      <tr><td class="lyd big">j</td><td><code>j</code></td><td><span lang="da">j, blødt g og j-glid</span><span lang="en">j, soft g and the j-glide</span></td><td>vej → <span class="lyd">va^j'</span>, jeg → <span class="lyd">ja^j</span></td></tr>
+      <tr><td class="lyd big">v</td><td><code>v</code></td><td><span lang="da">v og v-glid efter bagtungevokaler</span><span lang="en">v and the v-glide after back vowels</span></td><td>sove → <span class="lyd">såve</span>, og → <span class="lyd">åv</span></td></tr>
+      <tr><td class="lyd big">r</td><td><code>r</code></td><td><span lang="da">r, kun hvor man hører et konsonantisk r</span><span lang="en">r, only where a consonant r is heard</span></td><td>rød → <span class="lyd">rød^'</span></td></tr>
+      <tr><td class="lyd big">—</td><td></td><td><span lang="da">r efter en vokal skrives som den vokal, man hører</span><span lang="en">r after a vowel is written as the vowel you hear</span></td><td>mor → <span class="lyd">moo</span>, her → <span class="lyd">hæ'</span>, lærer → <span class="lyd">lææe</span></td></tr>
+      <tr><td class="lyd big">b d g</td><td><code>b d g</code></td><td><span lang="da">uaspirerede lukkelyde i starten af en stavelse</span><span lang="en">unaspirated stops at the start of a syllable</span></td><td>spise → <span class="lyd">sbiise</span>, ikke → <span class="lyd">ege</span></td></tr>
+      <tr><td class="lyd big">p t k</td><td><code>p t k</code></td><td><span lang="da">aspirerede lukkelyde og alle lukkelyde sidst i en stavelse</span><span lang="en">aspirated stops, and any stop at the end of a syllable</span></td><td>tak → <span class="lyd">ta^k</span>, godt → <span class="lyd">gåt</span></td></tr>
     </tbody>
   </table>
 
-  <h3>Sample text</h3>
+  <h3><span lang="da">Eksempeltekst</span><span lang="en">Sample text</span></h3>
   <div class="samples">
     <p><span class="std">Rødgrød med fløde.</span><span class="lyd">Rød^grød^' mæd^ fløød^e.</span></p>
     <p><span class="std">Hunden løber hjem.</span><span class="lyd">Hun'en løøbe jæm'.</span></p>
@@ -147,8 +204,11 @@
 </section>
 
 <section id="font" class="wrap">
-  <h2>The font</h2>
-  <p><strong>Lydskrift Sans</strong> is built on Noto Sans. It adds a hooked form of every letter and the input ligatures described above.
+  <h2><span lang="da">Skrifttypen</span><span lang="en">The font</span></h2>
+  <p lang="da"><strong>Lydskrift Sans</strong> bygger på Noto Sans. Den tilføjer en kroget udgave af hvert bogstav og de taste-ligaturer, der er beskrevet ovenfor.
+    Almindelig tekst forbliver almindelig tekst: det, der gemmes, er <code>hu's</code>, og først skrifttypen tegner det som <span class="lyd">hu's</span>.
+    Den, der ikke har skrifttypen, ser stadig en læsbar stavemåde.</p>
+  <p lang="en"><strong>Lydskrift Sans</strong> is built on Noto Sans. It adds a hooked form of every letter and the input ligatures described above.
     Plain text stays plain text: what is stored is <code>hu's</code>, and only the font draws it as <span class="lyd">hu's</span>.
     Anyone without the font still sees a readable spelling.</p>
   <p class="downloads">
@@ -157,19 +217,22 @@
   </p>
   <div class="howto">
     <div>
-      <h4>Install</h4>
-      <p>Download the files, then open them and choose <em>Install</em> (Windows and macOS). On Linux, copy them to <code>~/.local/share/fonts</code>.</p>
+      <h4><span lang="da">Installér</span><span lang="en">Install</span></h4>
+      <p lang="da">Hent filerne, åbn dem og vælg <em>Installér</em> (Windows og macOS). På Linux kopierer du dem til <code>~/.local/share/fonts</code>.</p>
+      <p lang="en">Download the files, then open them and choose <em>Install</em> (Windows and macOS). On Linux, copy them to <code>~/.local/share/fonts</code>.</p>
     </div>
     <div>
       <h4>Word</h4>
-      <p>Choose Lydskrift Sans, then <em>Font → Advanced → Ligatures: Standard Only</em> or higher. Autocorrected apostrophes work as stød.</p>
+      <p lang="da">Vælg Lydskrift Sans og derefter <em>Skrifttype → Avanceret → Ligaturer: Kun standard</em> eller mere. Autokorrigerede apostroffer virker som stød.</p>
+      <p lang="en">Choose Lydskrift Sans, then <em>Font → Advanced → Ligatures: Standard Only</em> or higher. Autocorrected apostrophes work as stød.</p>
     </div>
     <div>
-      <h4>LibreOffice, Pages, browsers</h4>
-      <p>Ligatures are on by default. Choose the font and type.</p>
+      <h4><span lang="da">LibreOffice, Pages, browsere</span><span lang="en">LibreOffice, Pages, browsers</span></h4>
+      <p lang="da">Ligaturer er slået til som standard. Vælg skrifttypen, og skriv.</p>
+      <p lang="en">Ligatures are on by default. Choose the font and type.</p>
     </div>
     <div>
-      <h4>On a web page</h4>
+      <h4><span lang="da">På en hjemmeside</span><span lang="en">On a web page</span></h4>
       <pre><code>@font-face {
   font-family: "Lydskrift Sans";
   src: url(LydskriftSans-Regular.woff2);
@@ -181,8 +244,15 @@
 </section>
 
 <section id="notes" class="wrap">
-  <h2>Notes and open questions</h2>
-  <ul>
+  <h2><span lang="da">Noter og åbne spørgsmål</span><span lang="en">Notes and open questions</span></h2>
+  <ul lang="da">
+    <li>Omskriveren følger den københavnske standardudtale i NST-leksikonet. Man skriver, som man selv taler, så en sønderjyde skriver bare færre kroge.</li>
+    <li>Ord, der ikke står i ordbogen, deles om muligt op i kendte dele. Ellers gættes de ud fra stavemåden, og der sættes ikke stød.</li>
+    <li>Udlydende <em>-er</em> og <em>-e</em> skrives begge <span class="lyd">e</span> (løber → <span class="lyd">løøbe</span>). Skal det vokaliserede r have sit eget bogstav?</li>
+    <li>Skal <span class="lyd">a^</span> og <span class="lyd">å</span> slås sammen til en enklere, men lidt mindre præcis stavemåde?</li>
+    <li>Korte småord får deres betonede ordbogsform. I løbende tale er <em>i</em>, <em>på</em> og <em>det</em> ofte svagere.</li>
+  </ul>
+  <ul lang="en">
     <li>The converter follows the standard Copenhagen pronunciation given in the NST lexicon. Speakers write what they say, so a southern Jutlander simply writes fewer hooks.</li>
     <li>Words that are not in the dictionary are split into known parts where possible. Otherwise they are guessed from the spelling, and no stød is added.</li>
     <li>Final <em>-er</em> and <em>-e</em> are both written <span class="lyd">e</span> (løber → <span class="lyd">løøbe</span>). Should the vocalised r get a letter of its own?</li>
@@ -194,7 +264,10 @@
 </main>
 
 <footer class="wrap">
-  <p>Font: Lydskrift Sans, derived from <a href="https://notofonts.github.io/">Noto Sans</a> by the Noto Project Authors, under the <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.
+  <p lang="da">Skrifttype: Lydskrift Sans, afledt af <a href="https://notofonts.github.io/">Noto Sans</a> af The Noto Project Authors, under <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.
+    Udtaler: <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-26/">NST's danske udtaleleksikon</a>, Språkbanken ved Nasjonalbiblioteket i Norge (CC0).
+    Kode: MIT. <a href="https://github.com/ulfendk/dansk-lydskrift">github.com/ulfendk/dansk-lydskrift</a></p>
+  <p lang="en">Font: Lydskrift Sans, derived from <a href="https://notofonts.github.io/">Noto Sans</a> by the Noto Project Authors, under the <a href="fonts/OFL.txt">SIL Open Font License 1.1</a>.
     Pronunciations: the <a href="https://www.nb.no/sprakbanken/ressurskatalog/oai-nb-no-sbr-26/">NST Danish pronunciation lexicon</a>, Språkbanken at the National Library of Norway (CC0).
     Code: MIT. <a href="https://github.com/ulfendk/dansk-lydskrift">github.com/ulfendk/dansk-lydskrift</a></p>
 </footer>

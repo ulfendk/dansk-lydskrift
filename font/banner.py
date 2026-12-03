@@ -29,8 +29,8 @@ def main() -> None:
     # the hero: standard spelling, then the same sentence as it sounds
     line(reg, "Hunden løber hjem.", 80, 230, 54, MUTED)
     line(bold, "Hun'en løøbe jæm'.", 80, 360, 112, INK)
-    line(reg, "Write Danish the way it is spoken: every vowel,", 80, 470, 34, INK)
-    line(reg, "every length, every stød. A font and a converter.", 80, 520, 34, INK)
+    line(reg, "Skriv dansk, som det udtales: hver vokal, hver længde, hvert stød.", 80, 470, 33, INK)
+    line(reg, "Write Danish the way it is spoken. A font and a converter.", 80, 520, 33, MUTED)
     # stød hook motif, bottom right
     parts.append(
         f'<rect x="0" y="{H - 14}" width="{W}" height="14" fill="{ACCENT}"/>'

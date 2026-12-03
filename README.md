@@ -5,7 +5,7 @@ It comes with:
 
 - **Lydskrift Sans**, a ligature font based on Noto Sans. You type plain text (`hun'`, `a^`, `d^`) and it draws the hooked and variant letters (ņ, â, ð).
 - **A converter** from standard Danish spelling to lydskrift. It uses the NST pronunciation lexicon, with a compound splitter and spelling rules as fallbacks.
-- **A website** presenting the system, with the converter embedded: <https://ulfendk.github.io/dansk-lydskrift/>
+- **A website** in Danish and English (Danish is chosen automatically for browsers that prefer it) presenting the system, with the converter embedded: <https://ulfendk.github.io/dansk-lydskrift/>
 
 ```
 Hunden løber hjem.    →   Hun'en løøbe jæm'.   (rendered: Huņen løøbe jæm̨.)
